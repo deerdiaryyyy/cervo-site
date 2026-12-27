@@ -17,3 +17,6 @@ input[type=checkbox],input[type=range],input[type=color]{padding:0;accent-color:
 .menu-pop{position:fixed;z-index:60;background:var(--bone);border:1px solid var(--oat);border-radius:12px;padding:6px;display:flex;flex-direction:column;min-width:200px}
 .lucide{width:1em;height:1em;vertical-align:middle}#burger{display:none}
 @media(max-width:760px){body{padding:8px;padding-top:52px}#burger{display:block;position:fixed;top:8px;left:8px;z-index:40}aside{position:fixed;inset:52px auto 8px 8px;z-index:30;display:none}body.menu aside{display:flex}}
+
+.cz-side{display:none}
+@media(min-width:761px) and (max-width:1000px){aside{width:160px}}

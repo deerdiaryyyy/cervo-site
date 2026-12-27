@@ -8043,3 +8043,49 @@ class StickerModal extends Modal {
   }
   onClose() { this.contentEl.empty(); }
 }
+
+/* ===== Início no layout painel ===== */
+const renderInicioBase = renderInicio;
+renderInicio = function (P, el, o) {
+  const S = P.settings, now = new Date(), today = dateKey(now), by = itemsByDay(P), U = ui(P);
+  const wrap = el.createDiv("cz");
+  const side = wrap.createDiv("cz-side"), mid = wrap.createDiv("cz-mid"), right = wrap.createDiv("cz-right");
+  side.createEl("h2", { text: "cervo" });
+  pageNav(P, side, "home");
+  mid.createEl("h1", { text: `${greeting()}, ${S.userName || "você"}` });
+  const stats = mid.createDiv("cz-stats");
+  const tasks = S.tasks.filter((t) => t.kind !== "event" && !t.done && t.due && t.due <= today).length;
+  const done = S.habits.filter((h) => P.isDone(h.id, today)).length;
+  const mood = P.getMood(today);
+  const books = (S.books || []).filter((b) => b.status === "reading").length;
+  [["Tarefas de hoje", tasks, () => P.openPage("tasks")],
+   ["Hábitos feitos", `${done}/${S.habits.length}`, () => P.openDayModal()],
+   ["Humor de hoje", mood ? moodOf(mood.score).emoji : "+", () => P.openMoodModal(today)],
+   ["Lendo agora", books, () => P.openPage("reading")]].forEach(([label, value, go]) => {
+    const c = stats.createEl("button", { cls: "cz-stat" });
+    c.createSpan({ text: label }); c.createEl("b", { text: String(value) }); c.onclick = go;
+  });
+  renderInicioBase(P, mid, Object.assign({}, o, { banner: "none" }));
+
+  const off = U.czMonth || 0, first = new Date(now.getFullYear(), now.getMonth() + off, 1);
+  const y = first.getFullYear(), m = first.getMonth(), sel = U.czDay || today;
+  const head = right.createDiv("cz-head");
+  const move = (n) => { U.czMonth = off + n; redraw(P); };
+  head.createEl("button", { text: "←" }).onclick = () => move(-1);
+  head.createEl("b", { text: `${MONTHS[m]} ${y}` });
+  head.createEl("button", { text: "→" }).onclick = () => move(1);
+  const cal = right.createDiv("cz-cal");
+  DOW.forEach((d) => cal.createSpan({ text: d }));
+  for (let i = 0; i < first.getDay(); i++) cal.createSpan();
+  for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) {
+    const k = dateKey(new Date(y, m, d));
+    const b = cal.createEl("button", { text: String(d), cls: (k === sel ? "sel " : "") + (by[k] ? "has" : "") });
+    b.onclick = () => { U.czDay = k; redraw(P); };
+  }
+  right.createEl("button", { cls: "cz-add", text: "Adicionar compromisso" }).onclick = () => P.openTaskModal(null, { kind: "event", due: sel, time: "09:00" });
+  const d = parseKey(sel);
+  right.createEl("h3", { text: `${d.getDate()} de ${MONTHS[d.getMonth()]}` });
+  const list = (by[sel] || []).slice().sort((a, b) => String(a.time || "99").localeCompare(String(b.time || "99")));
+  if (!list.length) right.createDiv({ text: "Nada marcado neste dia." });
+  list.forEach((t) => taskRow(P, right.createDiv("cz-item"), t));
+};

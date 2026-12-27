@@ -9,11 +9,17 @@ const pick=(o,f)=>{const i=createEl('input',{type:'file'});Object.assign(i,o);i.
 $('#import').onclick=()=>pick({accept:'.json'},async([f])=>{const d=JSON.parse(await f.text());await P.saveData(d.data||d);for(const[p,u]of Object.entries(d.files||{}))await C.put(p,await(await fetch(u)).blob());location.reload()});
 const wanted=()=>{const m={};(function walk(v){if(typeof v==='string'){if(/^Cervo[^:]*\/[^/]+\.(png|jpe?g|webp|gif)$/i.test(v))m[v.split('/').pop()]=v}else if(v&&typeof v==='object')Object.values(v).forEach(walk)})(P.settings);return m};
 const save=async(path,blob)=>{const a=path.split('/');for(let n=1;n<a.length;n++)await C.put(a.slice(0,n).join('/'),null);await C.put(path,blob)};
-$('#photos').onclick=()=>{const m=new C.Modal;m.setTitle('Importar imagens');
-m.contentEl.createEl('p',{text:'Capas de livros, filmes, álbuns, caderno e metas vão sozinhas para o lugar certo. Para as outras, escolha a pasta.'});
-const sel=m.contentEl.createEl('select');['Cervos','Cervos-recompensas','Cervo/Livros','Cervo/Telas','Cervo/Discos','Cervo/Caderno','Cervo/Metas'].forEach(v=>sel.add(new Option(v,v)));
-m.contentEl.createEl('button',{text:'Selecionar imagens'}).onclick=()=>pick({multiple:true},async l=>{const w=wanted();for(const f of l)await save(w[f.name]||sel.value+'/'+f.name,f);location.reload()});
-m.contentEl.createEl('button',{text:'Organizar as já enviadas'}).onclick=async()=>{const w=wanted();let n=0;for(const f of P.app.vault.getFiles()){const d=w[f.name];if(d&&d!==f.path){await save(d,f.blob);await P.app.fileManager.trashFile(f);n++}}alert(n+' imagem(ns) movida(s)');location.reload()};m.open()};
+$('#photos').textContent='Importar fotos (.zip)';
+$('#photos').onclick=()=>pick({accept:'.zip'},async([z])=>{try{
+ if(!window.JSZip)await new Promise((ok,no)=>document.head.append(Object.assign(createEl('script'),{src:'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',onload:ok,onerror:no})));
+ const zip=await JSZip.loadAsync(z),list=[];
+ zip.forEach((name,f)=>{const p=name.split('/'),i=p.findIndex(x=>x==='Cervos'||x==='Cervo');if(!f.dir&&i>=0&&/\.(png|jpe?g|webp|gif|avif|svg)$/i.test(name))list.push([p.slice(i).join('/'),f])});
+ if(!list.length)return alert('Não achei as pastas Cervos ou Cervo dentro do zip.');
+ if(!confirm(list.length+' imagens encontradas. Substituir as fotos que já estão no site?'))return;
+ for(const f of P.app.vault.getFiles())await P.app.fileManager.trashFile(f);
+ for(const[path,f]of list){const a=path.split('/');for(let n=1;n<a.length;n++)await C.put(a.slice(0,n).join('/'),null);
+  const ext=path.split('.').pop().toLowerCase();await C.put(path,new Blob([await f.async('arraybuffer')],{type:ext==='svg'?'image/svg+xml':'image/'+ext.replace('jpg','jpeg')}))}
+ location.reload()}catch(e){alert('Não consegui importar: '+e.message)}});
 $('#backup').onclick=async()=>{const files={};for(const f of P.app.vault.getFiles())files[f.path]=await new Promise(r=>{const x=new FileReader;x.onload=()=>r(x.result);x.readAsDataURL(f.blob)});C.download('cervo-backup.json',JSON.stringify({data:P.settings,files}))};
 nav.querySelector('button').click();
 'serviceWorker'in navigator&&navigator.serviceWorker.register('sw.js');
