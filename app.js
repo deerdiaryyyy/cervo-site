@@ -18,12 +18,13 @@ $('#photos').textContent='Importar fotos (.zip)';
 $('#photos').onclick=()=>pick({accept:'.zip'},async([z])=>{try{
  if(!window.JSZip)await new Promise((ok,no)=>document.head.append(Object.assign(createEl('script'),{src:'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',onload:ok,onerror:no})));
  const zip=await JSZip.loadAsync(z),list=[];
- zip.forEach((name,f)=>{const p=name.split('/'),i=p.findIndex(x=>x==='Cervos'||x==='Cervo');if(!f.dir&&i>=0&&/\.(png|jpe?g|webp|gif|avif|svg)$/i.test(name))list.push([p.slice(i).join('/'),f])});
+ zip.forEach((name,f)=>{const p=name.split('/'),i=p.findIndex(x=>x==='Cervos'||x==='Cervo');if(!f.dir&&i>=0&&/\.(png|jpe?g|webp|gif|avif|svg|md)$/i.test(name))list.push([p.slice(i).join('/'),f])});
  if(!list.length)return alert('Não achei as pastas Cervos ou Cervo dentro do zip.');
- if(!confirm(list.length+' imagens encontradas. Substituir as fotos que já estão no site?'))return;
+ const count=t=>list.filter(x=>x[0].normalize('NFC').includes(t)).length;
+ if(!confirm(list.length+' arquivos. Álbum: '+count('/Álbum/')+', Photocards: '+count('/Photocards/')+', Cartinhas: '+count('/Cartinhas')+', enfeites: '+count('Cervos/')+', notas: '+count('.md')+'. Substituir o que está no site?'))return;
  for(const f of P.app.vault.getFiles())await P.app.fileManager.trashFile(f);
  for(const[path,f]of list){const a=path.split('/');for(let n=1;n<a.length;n++)await C.put(a.slice(0,n).join('/'),null);
-  const ext=path.split('.').pop().toLowerCase();await C.put(path,new Blob([await f.async('arraybuffer')],{type:ext==='svg'?'image/svg+xml':'image/'+ext.replace('jpg','jpeg')}))}
+  const ext=path.split('.').pop().toLowerCase();await C.put(path,new Blob([await f.async('arraybuffer')],{type:ext==='md'?'text/markdown':ext==='svg'?'image/svg+xml':'image/'+ext.replace('jpg','jpeg')}))}
  location.reload()}catch(e){alert('Não consegui importar: '+e.message)}});
 $('#backup').onclick=async()=>{const files={};for(const f of P.app.vault.getFiles())files[f.path]=await new Promise(r=>{const x=new FileReader;x.onload=()=>r(x.result);x.readAsDataURL(f.blob)});C.download('cervo-backup.json',JSON.stringify({data:P.settings,files}))};
 nav.querySelector('button').click();

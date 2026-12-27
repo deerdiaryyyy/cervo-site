@@ -20,3 +20,4 @@ input[type=checkbox],input[type=range],input[type=color]{padding:0;accent-color:
 
 .cz-side{display:none}
 @media(min-width:761px) and (max-width:1000px){aside{width:160px}}
+.cz-page{display:block!important}.cv-nav{display:none!important}

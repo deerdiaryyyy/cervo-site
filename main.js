@@ -8196,3 +8196,8 @@ renderInicio = function (P, el, o) {
   };
   Cls.merge = merge;
 })();
+
+/* ===== mesmo design em todas as abas: sem capa, menu escuro ao lado ===== */
+drawBanner = () => null;
+const pageNavBase = pageNav;
+pageNav = function (P, root, current) { pageNavBase(P, root, current); root.classList.add("cz-page"); };

@@ -39,7 +39,8 @@ const app={vault,workspace:ws,fileManager:{
  trashFile:async f=>{await del(f.path);vev.trigger('delete',f)}}};
 const procs={},views={},commands=[];let plugin,current;
 class Component{constructor(){this._r=[]}registerEvent(r){this._r.push(()=>r.off())}register(f){this._r.push(f)}registerInterval(i){this._r.push(()=>clearInterval(i));return i}unload(){this.onunload&&this.onunload();this._r.splice(0).forEach(f=>f())}}
-function leaf(){const l={async openFile(f){const m=(await f.blob.text()).match(/```(cervo[\w-]*)\n([\s\S]*?)```/);if(m)show(el=>{let child;procs[m[1]](m[2],el,{sourcePath:f.path,addChild:c=>child=c});child.onload();return child})},
+function leaf(){const l={async openFile(f){const all=[...(await f.blob.text()).matchAll(/```(cervo[\w-]*)[^\n]*\n([\s\S]*?)```/g)].filter(m=>procs[m[1]]);
+ show(el=>{const kids=[];for(const m of all){let child;procs[m[1]](m[2],el.createDiv(),{sourcePath:f.path,addChild:c=>child=c});if(child){child.onload();kids.push(child)}}return{unload(){kids.forEach(k=>k.unload())}}})},
  async setViewState(s){if(s.type==='markdown')return l.openFile(files.get(s.state.file));show(el=>{const v=views[s.type](l);l.view=v;el.append(v.containerEl);v.onOpen();return v})},detach(){}};return l}
 function show(draw){const main=document.getElementById('main');current&&current.unload();main.textContent='';current=draw(main.createDiv('markdown-preview-view'));main.scrollTop=0;document.body.classList.remove('menu')}
 const one=leaf();Object.assign(ws,{getLeaf:()=>one,getRightLeaf:()=>one,revealLeaf(){},getLeavesOfType:()=>[],onLayoutReady:f=>f(),getActiveViewOfType:()=>null,getActiveFile:()=>null,iterateAllLeaves(){},activeLeaf:one});
