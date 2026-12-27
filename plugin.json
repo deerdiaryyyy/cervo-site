@@ -1,0 +1,9 @@
+{
+  "id": "cervo-planner",
+  "name": "Cervo Planner",
+  "version": "1.13.2",
+  "minAppVersion": "1.4.0",
+  "description": "Hábitos, humor, tarefas, agenda, estudos e recompensas (álbuns de figurinhas, photocards e cartinhas Pokémon) com tema de cervinho.",
+  "author": "Você",
+  "isDesktopOnly": false
+}
