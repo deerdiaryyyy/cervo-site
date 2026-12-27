@@ -1441,3 +1441,8 @@ img.cv-emoji {
 .cv-nav .cv-nav-btn.is-active,.cz .cz-side .cv-nav-btn.is-active{background:#B36836}
 .cz-mid .cv-nav{display:none}
 @container (max-width:900px){.cz-side{width:100%;padding:0;background:none}.cz-side h2{display:none}}
+.cv-nav button.cv-nav-btn{background:transparent!important;color:#F1EDE6!important;border:0!important;box-shadow:none!important;font-size:13px!important;min-height:0!important;padding:5px 10px!important;margin:0!important}
+.cv-nav button.cv-nav-btn.is-active{background:#B36836!important}
+
+/* fonte em todo o Cervo (e em todo o site) */
+[class*="cv-"],[class*="cv-"] *,.cz,.cz *,#nav,aside,aside *,.modal,.modal *,body:has(>#main),body:has(>#main) *{font-family:"Bricolage Grotesque",sans-serif!important}

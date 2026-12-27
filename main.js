@@ -8201,3 +8201,16 @@ renderInicio = function (P, el, o) {
 drawBanner = () => null;
 const pageNavBase = pageNav;
 pageNav = function (P, root, current) { pageNavBase(P, root, current); root.classList.add("cz-page"); };
+
+/* ===== menu sempre no topo, igual em todas as páginas; emojis de iPhone também nos blocos novos ===== */
+const pageNavSide = pageNav;
+pageNav = function (P, root, current) {
+  pageNavSide(P, root, current);
+  const nav = root.lastElementChild;
+  if (nav && !root.classList.contains("cz-side")) root.prepend(nav);
+};
+const inPluginUiBase = inPluginUi;
+inPluginUi = (n) => inPluginUiBase(n) || !!(n.parentElement && n.parentElement.closest(".cz"));
+
+/* fonte Bricolage Grotesque */
+document.head.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&display=swap" }));
