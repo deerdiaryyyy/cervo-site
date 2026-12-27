@@ -32,3 +32,22 @@ if(P.settings.iosEmoji)emojify(P,document.body);
 nav.querySelector('button').click();
 'serviceWorker'in navigator&&navigator.serviceWorker.register('sw.js');
 })();
+
+/* ===== cara de site: ícones, barra superior e ajustes ===== */
+(function dress(){
+ const nav=document.querySelector('#nav');
+ if(!nav||!nav.children.length||!Cervo.plugin)return setTimeout(dress,100);
+ const P=Cervo.plugin,icons=['home','sprout','check-square','calendar','book-open','graduation-cap','library','film','disc','gift'];
+ [...nav.children].forEach((b,i)=>{const label=b.textContent;b.textContent='';b.createEl('i',{attr:{'data-lucide':icons[i]}});b.createSpan({text:label});
+  b.onclick=()=>{[...nav.children].forEach(x=>x.classList.toggle('on',x===b));P.openPage(['home','habits','tasks','agenda','study','subjects','reading','watch','music','rewards'][i]);document.querySelector('#bar h2').textContent=label}});
+ const main=document.querySelector('#main'),stage=createDiv('stage');main.before(stage);
+ const bar=stage.createDiv({attr:{id:'bar'}});stage.append(main);
+ const t=bar.createDiv();t.createEl('h2',{text:'Início'});t.createEl('small',{text:new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})});
+ const act=bar.createDiv('quick');
+ [['plus','Tarefa',()=>P.openTaskModal(null,{})],['calendar-plus','Compromisso',()=>P.openTaskModal(null,{kind:'event',time:'09:00'})],['smile','Humor',()=>P.openMoodModal(new Date().toLocaleDateString('sv'))]]
+ .forEach(([ic,label,go])=>{const b=act.createEl('button');b.createEl('i',{attr:{'data-lucide':ic}});b.createSpan({text:label});b.onclick=go});
+ const tools=document.querySelector('.tools'),box=createDiv('settings-box');[...tools.querySelectorAll('button')].forEach(b=>box.append(b));
+ const gear=tools.createEl('button');gear.createEl('i',{attr:{'data-lucide':'settings'}});gear.createSpan({text:'Ajustes'});
+ gear.onclick=()=>{const m=new Cervo.Modal;m.setTitle('Ajustes');m.contentEl.append(box);box.onclick=()=>m.close();m.open()};
+ lucide.createIcons();
+})();

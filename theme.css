@@ -22,3 +22,23 @@ input[type=checkbox],input[type=range],input[type=color]{padding:0;accent-color:
 @media(min-width:761px) and (max-width:1000px){aside{width:160px}}
 .cz-mid .cv-nav{display:none!important}.cv-nav{display:none!important}
 @media(min-width:761px) and (max-width:1000px){aside{width:150px;padding:14px 8px}body{gap:10px;padding:10px}}
+
+/* ===== visual de site (só aqui, o Obsidian não usa este arquivo) ===== */
+.stage{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+#bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#bar h2{margin:0;font-size:28px}#bar small{color:var(--saddle)}
+.quick{display:flex;gap:8px;flex-wrap:wrap}.quick button{display:flex;gap:6px;align-items:center;border:0;border-radius:99px;padding:9px 16px;background:var(--clove);color:var(--bone)}
+aside nav button,.tools>button{display:flex!important;gap:10px;align-items:center}
+.settings-box{display:flex;flex-direction:column;gap:8px}.settings-box button{text-align:left;padding:12px 14px}
+#main .markdown-preview-view{max-width:1100px;margin:0 auto;padding:0}
+#main .cv-root,#main .cv-inicio,#main .cz,#main [class*="-home"]{background:transparent!important;box-shadow:none!important;border:0!important;padding-left:0!important;padding-right:0!important}
+#main .cv-card,#main .cv-hcard{background:#fffaf3!important;border:1px solid #d4c0a866!important;border-radius:22px!important;box-shadow:0 6px 20px #4d2d1b0d!important;overflow:hidden}
+#main .cv-hcard-head{background:none!important;min-height:0!important;height:auto!important;padding:14px 16px 0!important;justify-content:flex-start!important}
+#main .cv-hcard-head::before,#main .cv-hcard-head::after{display:none!important}
+#main .cv-hcard-pill{background:none!important;box-shadow:none!important;border:0!important;padding:0!important;font-size:16px;font-weight:700}
+#main .cz-mid>h1{display:none}
+@media(max-width:760px){.stage{width:100%}}
+
+/* tudo em minúsculas (só na exibição; o que está salvo não muda) */
+body,body *,body *::before,body *::after,input::placeholder,textarea::placeholder{text-transform:lowercase!important}
+input,textarea{text-transform:none!important}
