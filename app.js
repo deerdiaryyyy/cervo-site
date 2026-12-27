@@ -56,3 +56,48 @@ nav.querySelector('button').click();
  gear.onclick=()=>{const m=new Cervo.Modal;m.setTitle('Ajustes');m.contentEl.append(box);box.onclick=()=>m.close();m.open()};
  lucide.createIcons();
 })();
+
+/* ===== journal, finanças e challenges ===== */
+(function extra(){
+ const nav=document.querySelector('#nav'),h=document.querySelector('#bar h2');
+ if(!h)return setTimeout(extra,150);
+ const P=Cervo.plugin,iso=d=>d.toLocaleDateString('sv'),money=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+ const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ const tab=(icon,label,draw)=>{const b=nav.createEl('button');b.createEl('i',{attr:{'data-lucide':icon}});b.createSpan({text:label});
+  b.onclick=()=>{[...nav.children].forEach(x=>x.classList.toggle('on',x===b));h.textContent=label;Cervo.show(el=>{const page=el.createDiv('pg');const redraw=()=>{page.empty();draw(page,redraw);lucide.createIcons()};redraw();return{unload(){}}})}};
+ const save=async r=>{await P.saveData(P.settings);r()};
+ const input=(p,type,ph)=>p.createEl('input',{type,placeholder:ph});
+
+ tab('notebook-pen','Journal',p=>{p.createEl('iframe',{cls:'journal',attr:{src:'../deerjournal/',title:'journal',allow:'fullscreen; clipboard-write'}})});
+
+ tab('wallet','Finanças',(p,r)=>{const S=P.settings,all=S.finances=S.finances||[],month=extra.month||(extra.month=iso(new Date()).slice(0,7));
+  const list=all.filter(x=>x.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date));
+  const sum=t=>list.filter(x=>x.type===t).reduce((s,x)=>s+x.value,0),inc=sum('entrada'),out=sum('saida');
+  const m=input(p,'month');m.value=month;m.onchange=()=>{extra.month=m.value||month;r()};
+  const st=p.createDiv('stats');[['Entradas',inc],['Saídas',out],['Saldo',inc-out]].forEach(([t,v])=>{const c=st.createDiv('stat');c.createSpan({text:t});c.createEl('b',{text:money(v)})});
+  const f=p.createDiv('box row'),type=f.createEl('select');type.add(new Option('saída','saida'));type.add(new Option('entrada','entrada'));
+  const desc=input(f,'text','descrição'),val=input(f,'number','valor'),cat=input(f,'text','categoria'),day=input(f,'date');day.value=iso(new Date());
+  f.createEl('button',{cls:'main-btn',text:'Adicionar'}).onclick=()=>{const v=Math.abs(parseFloat(val.value));if(!v||!day.value)return;all.push({id:id(),type:type.value,title:desc.value.trim()||'sem nome',value:v,cat:cat.value.trim()||'outros',date:day.value});extra.month=day.value.slice(0,7);save(r)};
+  const cats={};list.filter(x=>x.type==='saida').forEach(x=>cats[x.cat]=(cats[x.cat]||0)+x.value);
+  if(out){const box=p.createDiv('box');box.createEl('h3',{text:'Por categoria'});Object.entries(cats).sort((a,b)=>b[1]-a[1]).forEach(([c,v])=>{box.createDiv({cls:'line',text:`${c} · ${money(v)}`});box.createDiv('meter').createDiv().style.width=v/out*100+'%'})}
+  const box=p.createDiv('box');box.createEl('h3',{text:'Lançamentos'});if(!list.length)box.createDiv({text:'Nada neste mês.'});
+  list.forEach(x=>{const l=box.createDiv('line');l.createSpan({text:`${x.date.slice(8)}/${x.date.slice(5,7)} · ${x.title} (${x.cat})`});l.createEl('b',{text:(x.type==='saida'?'− ':'+ ')+money(x.value)});l.createEl('button',{text:'×'}).onclick=()=>{S.finances=all.filter(y=>y.id!==x.id);save(r)}})});
+
+ tab('trophy','Challenges',(p,r)=>{const S=P.settings,all=S.challenges=S.challenges||[],today=iso(new Date());
+  const chips=p.createDiv('row');all.forEach(c=>chips.createEl('button',{text:c.name,cls:c.id===extra.ch?'main-btn':''}).onclick=()=>{extra.ch=c.id;r()});
+  const f=p.createDiv('box row'),name=input(f,'text','nome do desafio (ex.: 75 hard)'),days=input(f,'number','dias'),start=input(f,'date');days.value=75;start.value=today;
+  f.createEl('button',{cls:'main-btn',text:'Criar desafio'}).onclick=()=>{const n=parseInt(days.value);if(!name.value.trim()||!(n>0&&n<=1000)||!start.value)return;const c={id:id(),name:name.value.trim(),days:n,start:start.value,done:[]};all.push(c);extra.ch=c.id;save(r)};
+  const c=all.find(x=>x.id===extra.ch)||all[0];if(!c)return;
+  const dates=Array.from({length:c.days},(_,i)=>{const d=new Date(c.start+'T12:00');d.setDate(d.getDate()+i);return d});
+  const marks=dates.map(d=>c.done.includes(iso(d)));let best=0,run=0;marks.forEach(m=>{run=m?run+1:0;best=Math.max(best,run)});
+  let cur=0,i=dates.filter(d=>iso(d)<=today).length-1;if(i>=0&&!marks[i]&&iso(dates[i])===today)i--;while(i>=0&&marks[i--])cur++;
+  const n=marks.filter(Boolean).length,hero=p.createDiv('hero'),panel=hero.createDiv('panel');
+  [[Math.round(n/c.days*100)+'%',c.name],[n,'dias feitos'],[cur,'sequência atual'],[best,'maior sequência'],[c.days-n,'dias restantes']].forEach(([v,t])=>{const s=panel.createDiv();s.createEl('b',{text:String(v)});s.createSpan({text:t})});
+  const toggle=k=>{c.done=c.done.includes(k)?c.done.filter(x=>x!==k):[...c.done,k];save(r)};
+  const now=dates.findIndex(d=>iso(d)===today);if(now>=0)panel.createEl('button',{cls:'main-btn wide',text:marks[now]?`Desfazer dia ${now+1}`:`Completar dia ${now+1}`}).onclick=()=>toggle(today);
+  const box=p.createDiv('box');box.createEl('h3',{text:'Calendário do desafio'});const g=box.createDiv('days');
+  ['dom','seg','ter','qua','qui','sex','sáb'].forEach(d=>g.createSpan({text:d}));for(let k=0;k<dates[0].getDay();k++)g.createSpan();
+  dates.forEach((d,k)=>{const b=g.createEl('button',{cls:(marks[k]?'done ':'')+(iso(d)===today?'today':'')});b.createEl('b',{text:String(k+1)});b.createSpan({text:d.toLocaleDateString('pt-BR',{day:'numeric',month:'short'})});b.createEl('i',{text:marks[k]?'✓':'○'});b.disabled=iso(d)>today;b.onclick=()=>toggle(iso(d))});
+  p.createEl('button',{text:'Excluir desafio'}).onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Toque de novo para excluir';return}S.challenges=all.filter(x=>x.id!==c.id);save(r)}});
+ lucide.createIcons();
+})();
