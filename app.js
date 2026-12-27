@@ -66,9 +66,29 @@ nav.querySelector('button').click();
  const tab=(icon,label,draw)=>{const b=nav.createEl('button');b.createEl('i',{attr:{'data-lucide':icon}});b.createSpan({text:label});
   b.onclick=()=>{[...nav.children].forEach(x=>x.classList.toggle('on',x===b));h.textContent=label;Cervo.show(el=>{const page=el.createDiv('pg');const redraw=()=>{page.empty();draw(page,redraw);lucide.createIcons()};redraw();return{unload(){}}})}};
  const save=async r=>{await P.saveData(P.settings);r()};
+
+ /* ponte entre o journal e o cervo */
+ const jdb=()=>new Promise((ok,no)=>{const q=indexedDB.open('journal2',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+ const jtx=async(mode,fn)=>{const d=await jdb();return new Promise((ok,no)=>{const t=d.transaction('s',mode),q=fn(t.objectStore('s'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=()=>no(t.error)})};
+ const focusMap=()=>P.settings.weekFocus=P.settings.weekFocus||{};
+ const bridge={
+  async load(){const v=await jtx('readonly',s=>s.get('j'));return v?JSON.stringify(v):null},
+  save:j=>jtx('readwrite',s=>s.put(JSON.parse(j),'j')),
+  day(key){const out=(itemsByDay(P)[key]||[]).map(t=>({type:t.kind==='event'?'event':'task',title:t.title,time:t.time,done:!!t.done,ref:t}));
+   const now=iso(new Date());if(key<=now)P.settings.habits.forEach(x=>{const done=P.isDone(x.id,key);if(done||key===now)out.push({type:'task',title:((x.emoji||x.icon||'🌱')+' '+x.name),done,habit:x.id,key})});
+   (P.settings.finances||[]).filter(x=>x.date===key&&x.type==='saida').forEach(x=>out.push({type:'bill',title:x.title+' · '+money(x.value),done:!!x.paid,bill:x}));return out},
+  add:key=>P.openTaskModal(null,{due:key}),
+  edit:it=>{if(it.ref)P.openTaskModal(it.ref)},
+  async toggle(it){if(it.habit)await P.toggle(it.habit,it.key);else if(it.bill){it.bill.paid=!it.bill.paid;await P.saveData(P.settings)}else await P.toggleTask(it.ref.id);refresh()},
+  getFocus:key=>focusMap()[key],
+  async focus(key){const t=prompt('Prioridade do dia:',focusMap()[key]?.t||'');if(t===null)return;if(t.trim())focusMap()[key]={t:t.trim(),d:false};else delete focusMap()[key];await P.saveData(P.settings)},
+  async toggleFocus(key){const f=focusMap()[key];if(f){f.d=!f.d;await P.saveData(P.settings)}}
+ };
+ const refresh=()=>extra.frame?.isConnected&&extra.frame.contentWindow.cervoRefresh?.();
+ const saveData=P.saveData.bind(P);P.saveData=async d=>{await saveData(d);refresh()};
  const input=(p,type,ph)=>p.createEl('input',{type,placeholder:ph});
 
- tab('notebook-pen','Journal',p=>{p.createEl('iframe',{cls:'journal',attr:{src:'../deerjournal/',title:'journal',allow:'fullscreen; clipboard-write'}})});
+ tab('notebook-pen','Journal',p=>{const f=createEl('iframe',{cls:'journal',attr:{title:'journal',allow:'fullscreen; clipboard-write'}});f.cervo=bridge;extra.frame=f;f.src='journal.html';p.append(f)});
 
  tab('wallet','Finanças',(p,r)=>{const S=P.settings,all=S.finances=S.finances||[],month=extra.month||(extra.month=iso(new Date()).slice(0,7));
   const list=all.filter(x=>x.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date));
