@@ -1,1 +1,1 @@
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.open('cervo').then(async c=>{try{const r=await fetch(e.request);c.put(e.request,r.clone());return r}catch{return await c.match(e.request)||Response.error()}}))});
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('api.github.com'))return;e.respondWith(caches.open('cervo').then(async c=>{try{const r=await fetch(e.request);c.put(e.request,r.clone());return r}catch{return await c.match(e.request)||Response.error()}}))});

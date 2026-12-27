@@ -8089,3 +8089,110 @@ renderInicio = function (P, el, o) {
   if (!list.length) right.createDiv({ text: "Nada marcado neste dia." });
   list.forEach((t) => taskRow(P, right.createDiv("cz-item"), t));
 };
+
+/* ===== Sincronização pelo GitHub ===== */
+(() => {
+  const O = require("obsidian"), Cls = module.exports, KEY = "cervo-sync", BASE = "cervo-sync-base";
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const obj = (v) => v && typeof v === "object" && !Array.isArray(v);
+  const byId = (a) => a.every((x) => obj(x) && x.id != null);
+  const clone = (v) => v === undefined ? v : JSON.parse(JSON.stringify(v));
+  /* junção de três vias: base = última versão sincronizada */
+  function merge(b, l, r) {
+    if (same(l, r)) return l;
+    if (same(l, b)) return r;
+    if (same(r, b)) return l;
+    const la = Array.isArray(l), ra = Array.isArray(r);
+    if (la && ra) {
+      const ba = Array.isArray(b) ? b : [];
+      const id = byId(l) && byId(r) && byId(ba);
+      const map = (a) => new Map(a.map((x) => [id ? x.id : JSON.stringify(x), x]));
+      const B = map(ba), L = map(l), R = map(r);
+      return [...new Set([...L.keys(), ...R.keys()])].map((k) => merge(B.get(k), L.get(k), R.get(k))).filter((x) => x !== undefined);
+    }
+    if (obj(l) && obj(r)) {
+      const out = {};
+      for (const k of new Set([...Object.keys(l), ...Object.keys(r)])) {
+        const v = merge(obj(b) ? b[k] : undefined, l[k], r[k]);
+        if (v !== undefined) out[k] = v;
+      }
+      return out;
+    }
+    return l === undefined ? r : l; /* mesmo item editado nos dois: vale quem sincroniza por último */
+  }
+  const cfg = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  async function api(c, path, opt) {
+    const res = await O.requestUrl(Object.assign({ url: `https://api.github.com/repos/${c.repo}${path}`, throw: false }, opt,
+      { headers: { Authorization: "Bearer " + c.token, Accept: "application/vnd.github+json" } }));
+    if (res.status >= 400 && res.status !== 404) throw new Error("GitHub respondeu " + res.status);
+    return res;
+  }
+  const enc = (s) => { const u = new TextEncoder().encode(s); let t = ""; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(t); };
+  const dec = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), (x) => x.charCodeAt(0)));
+  let busy = false;
+  async function sync(P, loud) {
+    const c = cfg();
+    if (!c.repo || !c.token || busy) return;
+    busy = true;
+    try {
+      const repo = await api(c, "");
+      if (repo.status === 404) throw new Error("repositório não encontrado ou chave sem acesso");
+      if (!repo.json.private) throw new Error("o repositório de dados precisa ser privado");
+      const meta = await api(c, "/contents/dados.json?t=" + Date.now());
+      let remote, sha;
+      if (meta.status !== 404) { sha = meta.json.sha; remote = JSON.parse(dec((await api(c, "/git/blobs/" + sha)).json.content)); }
+      const saved = localStorage.getItem(BASE), base = saved ? JSON.parse(saved) : undefined;
+      const local = clone(P.settings);
+      let next = local;
+      if (remote) {
+        if (!base) { localStorage.setItem("cervo-antes-de-sincronizar", JSON.stringify(local)); next = remote; }
+        else next = merge(base, local, remote);
+      }
+      if (!same(next, local)) {
+        for (const k of Object.keys(P.settings)) if (!(k in next)) delete P.settings[k];
+        Object.assign(P.settings, clone(next));
+        await P.saveData(P.settings);
+        redraw(P);
+      }
+      if (!same(next, remote)) {
+        const put = await api(c, "/contents/dados.json", { method: "PUT", body: JSON.stringify({ message: "sincronizar", content: enc(JSON.stringify(next)), sha }) });
+        if (put.status === 404) throw new Error("a chave não tem permissão de escrita");
+      }
+      localStorage.setItem(BASE, JSON.stringify(next));
+      if (loud) new O.Notice("Sincronizado ✓");
+    } catch (e) {
+      if (loud) new O.Notice("Não sincronizou: " + e.message);
+      console.error(e);
+    } finally { busy = false; }
+  }
+  function openSetup(P) {
+    const m = new O.Modal(P.app), c = cfg(), el = m.contentEl;
+    el.createEl("h3", { text: "Sincronização" });
+    el.createEl("p", { text: "Repositório (usuario/cervo-dados)" });
+    const repo = el.createEl("input", { type: "text" }); repo.value = c.repo || "";
+    el.createEl("p", { text: "Chave de acesso" });
+    const token = el.createEl("input", { type: "password" }); token.value = c.token || "";
+    el.createEl("p").createEl("button", { text: "Salvar e sincronizar" }).onclick = () => {
+      const n = { repo: repo.value.trim(), token: token.value.trim() };
+      if (n.repo !== c.repo) localStorage.removeItem(BASE);
+      localStorage.setItem(KEY, JSON.stringify(n));
+      m.close(); sync(P, true);
+    };
+    m.open();
+  }
+  const load = Cls.prototype.onload;
+  Cls.prototype.onload = async function () {
+    await load.apply(this, arguments);
+    this.addCommand({ id: "sync-setup", name: "Sincronização: configurar", callback: () => openSetup(this) });
+    this.addCommand({ id: "sync-now", name: "Sincronizar agora", callback: () => sync(this, true) });
+    this.addRibbonIcon("refresh-cw", "Sincronizar Cervo", () => cfg().token ? sync(this, true) : openSetup(this));
+    let ticks = 0;
+    this.registerInterval(window.setInterval(() => {
+      ticks++;
+      if (document.hidden) return;
+      if (ticks % 6 === 0 || JSON.stringify(this.settings) !== localStorage.getItem(BASE)) sync(this);
+    }, 10000));
+    window.setTimeout(() => sync(this), 3000);
+  };
+  Cls.merge = merge;
+})();
