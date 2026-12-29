@@ -235,3 +235,28 @@ nav.querySelector('button').click();
   const r=()=>{box.empty();kind[1](box,r)};r()};
  new MutationObserver(add).observe(main,{childList:true,subtree:true});add();
 })();
+
+/* ===== nota do dia (meia estrela) e influências próprias ===== */
+(()=>{
+ const star='<svg viewBox="0 0 24 24" width="38" height="38"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
+ const open=MoodModal.prototype.onOpen;
+ MoodModal.prototype.onOpen=function(){
+  open.apply(this,arguments);
+  const me=this,P=this.plugin,S=P.settings,el=this.contentEl,stars=S.dayStars=S.dayStars||{};
+  const box=createDiv();el.prepend(box);
+  const label=box.createDiv({cls:'cv-modal-label'}),row=box.createDiv('stars');
+  const cells=[1,2,3,4,5].map(n=>{const c=row.createDiv('star');c.innerHTML=star+'<span>'+star+'</span>';
+   [n-.5,n].forEach(v=>{const b=c.createEl('button',{attr:{type:'button','aria-label':v+' estrelas'},cls:v===n?'right':'left'});b.onclick=async()=>{if(stars[me.key]===v)delete stars[me.key];else stars[me.key]=v;paint();await P.saveData(S)}});return c});
+  const paint=()=>{const v=stars[me.key]||0;label.textContent='Nota do dia'+(v?': '+String(v).replace('.',','):'');cells.forEach((c,i)=>c.querySelector('span').style.width=Math.max(0,Math.min(1,v-i))*100+'%')};paint();
+  const tags=el.querySelector('.cv-tags');if(!tags)return;
+  const add=createDiv('row newtag');tags.after(add);
+  const input=add.createEl('input',{type:'text',placeholder:'algo que influenciou'});
+  add.createEl('button',{text:'+ adicionar',attr:{type:'button'}}).onclick=async()=>{
+   const t=input.value.trim();if(!t)return;input.value='';
+   const old=[...tags.children].find(c=>c.textContent===t);if(old){if(!me.entry.tags.includes(t))old.click();return}
+   S.moodTags.push(t);
+   const chip=tags.createEl('button',{cls:'cv-chip',text:t});
+   chip.onclick=()=>{const i=me.entry.tags.indexOf(t);if(i>=0)me.entry.tags.splice(i,1);else me.entry.tags.push(t);chip.toggleClass('is-active',i<0)};
+   chip.click();await P.saveData(S)};
+ };
+})();
