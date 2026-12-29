@@ -143,3 +143,56 @@ nav.querySelector('button').click();
  });
  new MutationObserver(()=>queueMicrotask(convert)).observe(document.body,{childList:true,subtree:true});convert();
 })();
+
+/* ===== wishlist ===== */
+(function wishlist(){
+ const nav=document.querySelector('#nav'),h=document.querySelector('#bar h2');
+ if(!h||nav.children.length<13)return setTimeout(wishlist,200);
+ const P=Cervo.plugin,WHEN=['este mês','próximas semanas','próximos meses','sem prazo'];
+ const ui={status:'quero',cat:'',edit:null};
+ const shrink=file=>new Promise((ok,no)=>{const img=new Image,url=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,360/Math.max(img.width,img.height)),c=createEl('canvas');c.width=img.width*k;c.height=img.height*k;const x=c.getContext('2d');x.fillStyle='#F1EDE6';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',.7))};img.onerror=no;img.src=url});
+ const draw=(p,redraw)=>{
+  const S=P.settings,all=S.wishlist=S.wishlist||[];
+  const save=async()=>{try{await P.saveData(S)}catch(e){alert('Não consegui salvar: '+e.message)}redraw()};
+  const it=all.find(x=>x.id===ui.edit)||{};
+  const f=p.createDiv('box');f.createEl('h3',{text:it.id?'Editar item':'Novo desejo'});
+  const row=f.createDiv('row');
+  const inp=(ph,val,type)=>{const i=row.createEl('input',{type:type||'text',placeholder:ph});i.value=val||'';return i};
+  const name=inp('produto',it.name),cat=inp('categoria',it.cat),link=inp('link (opcional)',it.link,'url'),when=inp('quando quero comprar',it.when);
+  const quick=f.createDiv('row wq');WHEN.forEach(w=>quick.createEl('button',{text:w}).onclick=()=>when.value=w);
+  let photo=it.photo||'';
+  const ph=f.createDiv('row'),prev=ph.createEl('img',{cls:'wprev'});const show=()=>{prev.hidden=!photo;if(photo)prev.src=photo};show();
+  const file=createEl('input',{type:'file'});file.accept='image/*';file.onchange=async()=>{try{photo=await shrink(file.files[0]);show()}catch(e){alert('Não consegui abrir essa foto.')}};
+  ph.createEl('button',{text:'Escolher foto'}).onclick=()=>file.click();
+  ph.createEl('button',{text:'Sem foto'}).onclick=()=>{photo='';show()};
+  const act=f.createDiv('row');
+  act.createEl('button',{cls:'main-btn',text:it.id?'Salvar':'Adicionar'}).onclick=()=>{if(!name.value.trim()){name.focus();return}
+   let url=link.value.trim();if(url&&!/^https?:\/\//i.test(url))url='https://'+url;
+   const data={name:name.value.trim(),cat:cat.value.trim(),link:url,when:when.value.trim(),photo};
+   if(it.id)Object.assign(it,data);else all.push({id:Date.now().toString(36),status:'quero',...data});ui.edit=null;save()};
+  if(it.id)act.createEl('button',{text:'Cancelar'}).onclick=()=>{ui.edit=null;redraw()};
+  const tabs=p.createDiv('row');[['quero','Quero'],['depois','Mais tarde'],['comprado','Comprei']].forEach(([k,t])=>tabs.createEl('button',{text:`${t} · ${all.filter(x=>x.status===k).length}`,cls:ui.status===k?'main-btn':''}).onclick=()=>{ui.status=k;redraw()});
+  const cats=[...new Set(all.map(x=>x.cat).filter(Boolean))];if(!cats.includes(ui.cat))ui.cat='';
+  if(cats.length){const c=p.createDiv('row wq');['',...cats].forEach(k=>c.createEl('button',{text:k||'todas',cls:ui.cat===k?'main-btn':''}).onclick=()=>{ui.cat=k;redraw()})}
+  const list=all.filter(x=>x.status===ui.status&&(!ui.cat||x.cat===ui.cat));
+  if(!list.length)p.createDiv({text:'Nada por aqui.'});
+  const grid=p.createDiv('wgrid');
+  list.forEach((x,i)=>{const c=grid.createDiv('box wcard');
+   if(x.photo)c.createEl('img',{attr:{src:x.photo,alt:x.name}});
+   c.createEl('small',{text:`prioridade ${i+1}${x.cat?' · '+x.cat:''}`});c.createEl('b',{text:x.name});
+   if(x.when)c.createDiv({text:'comprar: '+x.when});
+   if(/^https?:\/\//i.test(x.link||''))c.createEl('a',{text:'abrir link',attr:{href:x.link,target:'_blank',rel:'noopener'}});
+   const b=c.createDiv('row wq'),btn=(t,go)=>{const e=b.createEl('button',{text:t});e.onclick=()=>go(e)};
+   const swap=j=>{const a=all.indexOf(x),z=all.indexOf(list[j]);[all[a],all[z]]=[all[z],all[a]];save()};
+   const move=s=>()=>{x.status=s;save()};
+   if(i>0)btn('↑ subir',()=>swap(i-1));if(i<list.length-1)btn('↓ descer',()=>swap(i+1));
+   if(x.status!=='comprado')btn('já comprei',move('comprado'));
+   if(x.status==='quero')btn('deixa pra mais tarde',move('depois'));
+   if(x.status!=='quero')btn('voltar pra quero',move('quero'));
+   btn('editar',()=>{ui.edit=x.id;redraw();document.querySelector('#main').scrollTop=0});
+   btn('excluir',e=>{if(!e.dataset.sure){e.dataset.sure=1;e.textContent='toque de novo';return}S.wishlist=all.filter(y=>y.id!==x.id);save()})});
+ };
+ const b=nav.createEl('button');b.createEl('i',{attr:{'data-lucide':'heart'}});b.createSpan({text:'Wishlist'});
+ b.onclick=()=>{[...nav.children].forEach(x=>x.classList.toggle('on',x===b));h.textContent='Wishlist';Cervo.show(el=>{const page=el.createDiv('pg');const redraw=()=>{page.empty();draw(page,redraw)};redraw();return{unload(){}}})};
+ lucide.createIcons();
+})();
