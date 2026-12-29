@@ -50,3 +50,4 @@ aside nav{flex-shrink:0}.journal{width:100%;height:calc(100dvh - 110px);border:0
 .hero{padding:40px 14px 14px;border-radius:24px;background:radial-gradient(circle,#f1ede6aa 12%,transparent 14%) 0 0/34px 34px,var(--cognac)}
 .panel{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-around;background:var(--bone);border-radius:18px;padding:16px;text-align:center}.panel div{display:flex;flex-direction:column}.panel b{font-size:26px}.wide{width:100%}
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}.days button{display:flex;flex-direction:column;align-items:center;padding:6px 0;border-color:transparent;background:none;font-size:11px}.days button b{font-size:15px}.days button i{font-style:normal;font-size:18px}.days .today{border-color:var(--clove)}.days .done{background:var(--oat)}
+.hero{background:var(--cognac);padding:14px}

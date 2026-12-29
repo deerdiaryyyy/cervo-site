@@ -8060,7 +8060,7 @@ renderInicio = function (P, el, o) {
   const books = (S.books || []).filter((b) => b.status === "reading").length;
   [["Tarefas de hoje", tasks, () => P.openPage("tasks")],
    ["Hábitos feitos", `${done}/${S.habits.length}`, () => P.openDayModal()],
-   ["Humor de hoje", mood ? moodOf(mood.score).emoji : "+", () => P.openMoodModal(today)],
+   ["Leitura hoje", `${Math.floor(readMinutesOn(P, today) / 60)}h${String(Math.round(readMinutesOn(P, today) % 60)).padStart(2, "0")}`, () => P.openPage("reading")],
    ["Lendo agora", books, () => P.openPage("reading")]].forEach(([label, value, go]) => {
     const c = stats.createEl("button", { cls: "cz-stat" });
     c.createSpan({ text: label }); c.createEl("b", { text: String(value) }); c.onclick = go;
@@ -8214,3 +8214,43 @@ inPluginUi = (n) => inPluginUiBase(n) || !!(n.parentElement && n.parentElement.c
 
 /* fonte Bricolage Grotesque */
 document.head.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&display=swap" }));
+
+/* ===== metas do mês ligadas a hábitos ou challenges ===== */
+(() => {
+  const O = require("obsidian"), Cls = module.exports, Goal = MonthGoalModal;
+  const calc = (P) => {
+    for (const g of P.settings.monthGoals || []) {
+      const [type, ref] = String(g.link || "").split(":");
+      if (type === "habit") {
+        const [y, m] = g.month.split("-").map(Number), days = new Date(y, m, 0).getDate();
+        let n = 0;
+        for (let d = 1; d <= days; d++) if (P.isDone(ref, g.month + "-" + String(d).padStart(2, "0"))) n++;
+        g.progress = Math.min(100, Math.round((n / (g.target || days)) * 100));
+      } else if (type === "ch") {
+        const c = (P.settings.challenges || []).find((x) => x.id === ref);
+        if (c) g.progress = Math.min(100, Math.round((c.done.length / c.days) * 100));
+      }
+    }
+  };
+  const open = Goal.prototype.onOpen;
+  Goal.prototype.onOpen = function () {
+    open.apply(this, arguments);
+    const v = this.v, P = this.P, buttons = this.contentEl.lastElementChild;
+    new O.Setting(this.contentEl).setName("Ligar a").setDesc("A barra enche sozinha.").addDropdown((d) => {
+      d.addOption("", "Nada (manual)");
+      P.settings.habits.forEach((h) => d.addOption("habit:" + h.id, "Hábito: " + h.name));
+      (P.settings.challenges || []).forEach((c) => d.addOption("ch:" + c.id, "Challenge: " + c.name));
+      d.setValue(v.link || "").onChange((x) => (v.link = x));
+    });
+    new O.Setting(this.contentEl).setName("Dias no mês").setDesc("Só para hábito. Vazio = o mês todo.")
+      .addText((t) => t.setValue(String(v.target || "")).onChange((x) => (v.target = parseInt(x, 10) || 0)));
+    this.contentEl.appendChild(buttons);
+  };
+  const load = Cls.prototype.onload;
+  Cls.prototype.onload = async function () {
+    await load.apply(this, arguments);
+    const P = this, save = P.saveData.bind(P);
+    P.saveData = (d) => { calc(P); return save(d); };
+    calc(P);
+  };
+})();

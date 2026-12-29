@@ -74,7 +74,7 @@ class Setting{constructor(p){this.settingEl=p.createDiv('setting-item');this.inf
  addToggle(f){return this.add('input','checkbox',f)}addDropdown(f){return this.add('select',null,f)}addButton(f){return this.add('button','button',f)}addExtraButton(f){return this.add('button','button',f)}
  addSlider(f){return this.add('input','range',f)}addColorPicker(f){return this.add('input','color',f)}then(f){f(this);return this}}
 // "then" não pode tornar o objeto uma Promise
-delete Setting.prototype.then;
+
 class PluginSettingTab{constructor(a,p){this.app=a;this.plugin=p;this.containerEl=createDiv()}}
 function Notice(m){const n=document.body.createDiv({cls:'notice',text:m});setTimeout(()=>n.remove(),5000);this.setMessage=t=>n.textContent=t;this.hide=()=>n.remove()}
 class Menu{constructor(){this.el=createDiv('menu-pop')}addItem(f){const b=this.el.createEl('button'),i=b.createSpan(),t=b.createSpan(),m={setTitle(x){t.append(x);return m},setIcon(x){setIcon(i,x);return m},setChecked(v){v&&b.append(' ✓');return m},setDisabled(v){b.disabled=v;return m},setWarning(){return m},setSection(){return m},onClick(g){b.onclick=e=>{this.el.remove();g(e)};return m}};m.onClick=m.onClick.bind(this);f(m);return this}
