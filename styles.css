@@ -1446,3 +1446,4 @@ img.cv-emoji {
 
 /* fonte em todo o Cervo (e em todo o site) */
 [class*="cv-"],[class*="cv-"] *,.cz,.cz *,#nav,aside,aside *,.modal,.modal *,body:has(>#main),body:has(>#main) *{font-family:"Bricolage Grotesque",sans-serif!important}
+.cv-more{width:100%;margin-top:8px;cursor:pointer;background:transparent;border:0;box-shadow:none;color:#804828;font-weight:700}

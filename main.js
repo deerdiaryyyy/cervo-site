@@ -3441,14 +3441,19 @@ class ImportModal extends Modal {
 
     const t = el.createDiv("cv-table-wrap").createEl("table", { cls: "cv-table" });
     const tb = t.createEl("tbody");
-    rows.slice(0, 6).forEach((r) => {
+    rows.forEach((r) => {
       const tr = tb.createEl("tr");
       tr.createEl("td", { text: fmtShort(parseKey(r.key)) });
       const sb = r.subjectId ? P.subject(r.subjectId) : null;
       tr.createEl("td", { text: sb ? sb.name : `? ${r.name || "(sem nome)"}`, cls: sb ? "" : "cv-faint" });
       tr.createEl("td", { text: fmtHM(r.min) });
     });
-    if (rows.length > 6) el.createDiv({ cls: "cv-faint", text: `… e mais ${rows.length - 6}` });
+    if (rows.length > 6) {
+      const trs = Array.from(el.querySelectorAll("tr")).slice(-(rows.length - 6));
+      const b = el.createEl("button", { cls: "cv-more", text: `… e mais ${rows.length - 6} (ver tudo)` });
+      trs.forEach((tr) => (tr.style.display = "none"));
+      b.onclick = () => { const open = trs[0].style.display === "none"; trs.forEach((tr) => (tr.style.display = open ? "" : "none")); b.textContent = open ? "mostrar menos" : `… e mais ${rows.length - 6} (ver tudo)`; };
+    }
 
     new Setting(el).addButton((b) => b.setButtonText("Importar").setCta().onClick(() => this.doImport()));
   }
@@ -3668,7 +3673,7 @@ function taskListCard(P, parent, color, icon, title, tasks, emptyText, o = {}) {
   if (!tasks.length) { body.createDiv({ cls: "cv-empty-note", text: emptyText }); return body; }
   const limit = o.limit || 8;
   tasks.slice(0, limit).forEach((t) => taskRow(P, body, t));
-  if (tasks.length > limit) body.createDiv({ cls: "cv-card-sub", text: `… e mais ${tasks.length - limit}` });
+  cvMore(body, tasks.slice(limit), (w, t) => taskRow(P, w, t));
   return body;
 }
 
@@ -3702,7 +3707,7 @@ function homeTasksField(P, root, o) {
   taskAddBar(P, today, { due: b.today, key: "home", placeholder: "Nova tarefa para hoje…" });
   if (!list.length) today.createDiv({ cls: "cv-empty-note", text: "Nada para hoje. 🎉" });
   list.slice(0, 6).forEach((t) => taskRow(P, today, t));
-  if (list.length > 6) today.createDiv({ cls: "cv-card-sub", text: `… e mais ${list.length - 6}` });
+  cvMore(today, list.slice(6), (w, t) => taskRow(P, w, t));
   today.createEl("button", { cls: "cv-link", text: "Abrir a página de tarefas" }).onclick = () => P.openPage("tasks");
   today.createEl("button", { cls: "cv-link", text: "Abrir a agenda" }).onclick = () => P.openPage("agenda");
 
@@ -4790,6 +4795,22 @@ function pageNav(P, root, current) {
   });
 }
 
+/* "e mais N" abre e fecha o resto da lista */
+const cvOpen = new Set();
+function cvMore(box, rest, add) {
+  if (!rest.length) return;
+  const key = (box.parentElement ? box.parentElement.textContent : "").slice(0, 24).replace(/[0-9]/g, "");
+  const wrap = box.createDiv(), b = box.createEl("button", { cls: "cv-more", attr: { type: "button" } });
+  const draw = () => {
+    wrap.textContent = "";
+    const open = cvOpen.has(key);
+    if (open) rest.forEach((x) => add(wrap, x));
+    b.textContent = open ? "mostrar menos" : `… e mais ${rest.length} (ver tudo)`;
+  };
+  b.onclick = (e) => { e.stopPropagation(); cvOpen.has(key) ? cvOpen.delete(key) : cvOpen.add(key); draw(); };
+  draw();
+}
+
 function taskRow(P, parent, t, o = {}) {
   const hab = t.habit ? P.settings.habits.find((h) => h.id === t.habit) : null;
   const sub = t.subject ? P.subject(t.subject) : null;
@@ -5497,7 +5518,7 @@ function subjectExamsCard(P, parent, sb) {
   subjectAddBar(P, body, sb, { key: "e", kind: "event", due: null, requireDate: true, placeholder: "Ex.: prova P1 15/12 14h" });
   if (!list.length) body.createDiv({ cls: "cv-empty-note", text: "Nenhuma prova ou compromisso marcado." });
   list.slice(0, 6).forEach((t) => taskRow(P, body, t, { noSubject: true }));
-  if (list.length > 6) body.createDiv({ cls: "cv-card-sub", text: `… e mais ${list.length - 6}` });
+  cvMore(body, list.slice(6), (w, t) => taskRow(P, w, t, { noSubject: true }));
   const first = list[0];
   if (first) {
     const days = Math.round((parseKey(first.due) - parseKey(today)) / 86400000);
@@ -6601,7 +6622,7 @@ function renderSubjectsHub(P, el, o) {
     const a = hcard(r, "#a56bff", "calendar", `Próximas provas e entregas · ${up.length}`);
     if (!up.length) a.createDiv({ cls: "cv-empty-note", text: "Nada agendado nas matérias." });
     up.slice(0, 8).forEach((t) => taskRow(P, a, t));
-    if (up.length > 8) a.createDiv({ cls: "cv-card-sub", text: `… e mais ${up.length - 8}` });
+    cvMore(a, up.slice(8), (w, t) => taskRow(P, w, t));
     const b = hcard(r, "#d64545", "alert-triangle", `Atrasadas · ${late.length}`);
     if (!late.length) b.createDiv({ cls: "cv-empty-note", text: "Nenhuma pendência atrasada. 🎉" });
     late.slice(0, 8).forEach((t) => taskRow(P, b, t));
