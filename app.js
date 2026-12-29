@@ -49,7 +49,7 @@ nav.querySelector('button').click();
  const bar=stage.createDiv({attr:{id:'bar'}});stage.append(main);
  const t=bar.createDiv();t.createEl('h2',{text:'Início'});t.createEl('small',{text:new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})});
  const act=bar.createDiv('quick');
- [['plus','Tarefa',()=>P.openTaskModal(null,{})],['calendar-plus','Compromisso',()=>P.openTaskModal(null,{kind:'event',time:'09:00'})],['smile','Humor',()=>P.openMoodModal(new Date().toLocaleDateString('sv'))]]
+ [['plus','Tarefa',()=>P.openTaskModal(null,{})],['calendar-plus','Compromisso',()=>P.openTaskModal(null,{kind:'event',time:'09:00'})],['sprout','Hábito',()=>{const c=Cervo.commands.find(c=>c.name==='Novo hábito');c.callback?c.callback():c.checkCallback(false)}],['smile','Humor',()=>P.openMoodModal(new Date().toLocaleDateString('sv'))]]
  .forEach(([ic,label,go])=>{const b=act.createEl('button');b.createEl('i',{attr:{'data-lucide':ic}});b.createSpan({text:label});b.onclick=go});
  const tools=document.querySelector('.tools'),box=createDiv('settings-box');[...tools.querySelectorAll('button')].forEach(b=>box.append(b));
  const gear=tools.createEl('button');gear.createEl('i',{attr:{'data-lucide':'settings'}});gear.createSpan({text:'Ajustes'});
@@ -120,4 +120,14 @@ nav.querySelector('button').click();
   dates.forEach((d,k)=>{const b=g.createEl('button',{cls:(marks[k]?'done ':'')+(iso(d)===today?'today':'')});b.createEl('b',{text:String(k+1)});b.createSpan({text:d.toLocaleDateString('pt-BR',{day:'numeric',month:'short'})});b.createEl('i',{text:marks[k]?'✓':'○'});b.disabled=iso(d)>today;b.onclick=()=>toggle(iso(d))});
   p.createEl('button',{text:'Excluir desafio'}).onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Toque de novo para excluir';return}S.challenges=all.filter(x=>x.id!==c.id);save(r)}});
  lucide.createIcons();
+})();
+
+/* botão + nos blocos de hábitos */
+(function plus(){
+ const main=document.querySelector('#main');
+ const add=()=>main.querySelectorAll('.cz-stat,.cv-hcard-head').forEach(el=>{
+  if(el.querySelector('.add-habit')||!/h[áa]bitos (feitos|de hoje)/i.test(el.textContent))return;
+  const b=el.createSpan({cls:'add-habit',text:'+',attr:{role:'button','aria-label':'Novo hábito'}});
+  b.onclick=e=>{e.stopPropagation();const c=Cervo.commands.find(c=>c.name==='Novo hábito');c.callback?c.callback():c.checkCallback(false)}});
+ new MutationObserver(add).observe(main,{childList:true,subtree:true});add();
 })();
