@@ -32,7 +32,7 @@ $('#photos').onclick=()=>pick({accept:'.zip'},async([z])=>{try{
   const ext=path.split('.').pop().toLowerCase();await C.put(path,new Blob([await f.async('arraybuffer')],{type:ext==='md'?'text/markdown':ext==='svg'?'image/svg+xml':'image/'+ext.replace('jpg','jpeg')}))}
  alert('Pronto! '+list.length+' arquivos importados.');location.reload()}catch(e){alert('Não consegui importar: '+e.message)}});
 $('#backup').onclick=async()=>{const files={};for(const f of P.app.vault.getFiles())files[f.path]=await new Promise(r=>{const x=new FileReader;x.onload=()=>r(x.result);x.readAsDataURL(f.blob)});C.download('cervo-backup.json',JSON.stringify({data:P.settings,files}))};
-window.inPluginUi=()=>true;
+window.inPluginUi=n=>!n.parentElement.closest('select');
 if(P.settings.iosEmoji)emojify(P,document.body);
 nav.querySelector('button').click();
 'serviceWorker'in navigator&&navigator.serviceWorker.register('sw.js');
@@ -130,4 +130,16 @@ nav.querySelector('button').click();
   const b=el.createSpan({cls:'add-habit',text:'+',attr:{role:'button','aria-label':'Novo hábito'}});
   b.onclick=e=>{e.stopPropagation();const c=Cervo.commands.find(c=>c.name==='Novo hábito');c.callback?c.callback():c.checkCallback(false)}});
  new MutationObserver(add).observe(main,{childList:true,subtree:true});add();
+})();
+
+/* listas com emoji viram botões, para usar os emojis de iPhone */
+(function chips(){
+ const convert=()=>document.querySelectorAll('select:not([data-chips])').forEach(s=>{
+  if(!s.closest('.modal')&&![...s.options].some(o=>/\p{Extended_Pictographic}/u.test(o.textContent)))return;
+  s.dataset.chips=1;s.style.display='none';
+  const box=createDiv('chips');s.after(box);
+  [...s.options].forEach(o=>{const b=box.createEl('button',{text:o.textContent,attr:{type:'button'}});b.classList.toggle('on',o.value===s.value);
+   b.onclick=()=>{s.value=o.value;[...box.children].forEach(x=>x.classList.toggle('on',x===b));s.dispatchEvent(new Event('change',{bubbles:true}))}});
+ });
+ new MutationObserver(()=>queueMicrotask(convert)).observe(document.body,{childList:true,subtree:true});convert();
 })();
