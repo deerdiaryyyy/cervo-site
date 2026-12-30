@@ -225,7 +225,7 @@ nav.querySelector('button').click();
   const has=vals.filter(v=>v.n+v.d),avg=k=>has.length?(has.reduce((a,v)=>a+v[k],0)/has.length).toFixed(1):'0';
   box.createEl('small',{text:`últimos 14 dias · média à noite ${avg('n')}h (escuro) · de dia ${avg('d')}h (claro)`})};
  const week=(box,r)=>{const S=P.settings,all=S.weekTasks=S.weekTasks||[],wk=monday();box.closest('.cv-hcard').querySelector('.wk-title').textContent='Essa semana · '+all.filter(t=>!t.done).length;
-  all.filter(t=>t.week===wk||!t.done).forEach(t=>{const l=box.createDiv('line');l.createEl('button',{text:t.done?'✓':'○'}).onclick=()=>{t.done=!t.done;t.week=wk;save(r)};
+  all.filter(t=>t.week===wk||!t.done).forEach(t=>{const l=box.createDiv('line');l.createEl('button',{text:t.done?'✓':'○'}).onclick=()=>{t.done=!t.done;t.doneKey=t.done?iso(new Date()):null;t.week=wk;save(r)};
    l.createSpan({text:t.title+(t.week<wk?' · ficou da semana passada':''),cls:t.done?'done':''});l.createEl('button',{text:'×'}).onclick=()=>{S.weekTasks=all.filter(y=>y.id!==t.id);save(r)}});
   const f=box.createDiv('row'),i=f.createEl('input',{type:'text',placeholder:'nova tarefa para essa semana'});
   f.createEl('button',{cls:'main-btn',text:'+'}).onclick=()=>{if(!i.value.trim())return;all.push({id:Date.now().toString(36),title:i.value.trim(),week:wk,done:false});save(r)}};
@@ -264,4 +264,37 @@ nav.querySelector('button').click();
    chip.onclick=()=>{const i=me.entry.tags.indexOf(t);if(i>=0)me.entry.tags.splice(i,1);else me.entry.tags.push(t);chip.toggleClass('is-active',i<0)};
    chip.click();await P.saveData(S)};
  };
+})();
+
+/* ===== evolução: cada coisa concluída vira XP ===== */
+(function evolution(){
+ const nav=document.querySelector('#nav'),h=document.querySelector('#bar h2');
+ if(!h||nav.children.length<14)return setTimeout(evolution,250);
+ const P=Cervo.plugin,START='2027-01-01',iso=d=>d.toLocaleDateString('sv');
+ const LV=[['primeiro ensaio',0],['aquecendo',600],['pegando o ritmo',2000],['coreografia decorada',4500],['no estúdio',8000],['gravação',12500],['pré-estreia',18000],['estreia',25000],['no palco',32500],['turnê mundial',41000]];
+ const dayXP=k=>(P.settings.tasks.filter(t=>t.done&&t.doneKey===k).length*10)+(P.settings.habits.filter(x=>P.isDone(x.id,k)).length*5)+((P.settings.challenges||[]).filter(c=>c.done.includes(k)).length*15)+((P.settings.weekTasks||[]).filter(t=>t.done&&t.doneKey===k).length*10);
+ const sum=from=>{let t=0;const d=new Date(from+'T12:00'),end=iso(new Date());while(iso(d)<=end){t+=dayXP(iso(d));d.setDate(d.getDate()+1)}return t};
+ const path=n=>`Evolucao/nivel-${n}.jpg`,url=n=>P.app.vault.getAbstractFileByPath(path(n))?.url;
+ const upload=(n,done)=>{const f=createEl('input',{type:'file'});f.accept='image/*';f.onchange=()=>{const img=new Image,u=URL.createObjectURL(f.files[0]);img.onload=()=>{const k=Math.min(1,900/Math.max(img.width,img.height)),c=createEl('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(async b=>{await Cervo.put('Evolucao',null);await Cervo.put(path(n),b);done()},'image/jpeg',.85)};img.onerror=()=>alert('Não consegui abrir essa foto.');img.src=u};f.click()};
+ let chosen=null;
+ const draw=(p,redraw)=>{
+  const today=iso(new Date()),xp=sum(START),cur=LV.reduce((a,l,i)=>xp>=l[1]?i:a,0),sel=chosen??cur,next=LV[cur+1];
+  const head=p.createDiv('box');head.createEl('h3',{text:'Evolução do Martin ♡'});head.createDiv({text:'Complete suas tarefas e hábitos e desbloqueie as próximas fases.'});
+  const grid=head.createDiv('evo');
+  LV.forEach(([name,need],i)=>{const c=grid.createEl('button',{cls:'ecard'+(i>cur?' locked':'')+(i===cur?' now':'')});
+   c.createSpan({cls:'lv',text:'nível '+(i+1)});c.createEl('b',{text:name});const ph=c.createDiv('ph');const u=url(i+1);if(u)ph.createEl('img',{attr:{src:u,alt:name}});else ph.createSpan({text:'+ foto'});
+   c.createSpan({cls:'tag',text:i===cur?'agora':i<cur?'aberto':'🔒 '+need.toLocaleString('pt-BR')+' XP'});c.onclick=()=>{chosen=i;redraw()}});
+  const d=p.createDiv('box edetail'),left=d.createDiv('big');const u=url(sel+1);if(u)left.createEl('img',{cls:sel>cur?'gray':'',attr:{src:u,alt:LV[sel][0]}});
+  left.createEl('button',{text:u?'Trocar foto':'Escolher foto'}).onclick=()=>upload(sel+1,redraw);
+  const r=d.createDiv('info');r.createSpan({cls:'lv',text:'nível '+(sel+1)});r.createEl('h3',{text:LV[sel][0]});
+  r.createDiv({text:`${xp.toLocaleString('pt-BR')} XP`+(next?` · próximo nível em ${next[1].toLocaleString('pt-BR')} XP`:' · nível máximo')});
+  r.createDiv('meter').createDiv().style.width=(next?(xp-LV[cur][1])/(next[1]-LV[cur][1])*100:100)+'%';
+  if(today<START)r.createEl('small',{text:'O XP começa a contar em 1º de janeiro de 2027.'});
+  const week=new Date();week.setDate(week.getDate()-(week.getDay()+6)%7);const from=iso(week)<START?START:iso(week);
+  const st=r.createDiv('stats');[['Hoje',today<START?0:dayXP(today)],['Nesta semana',sum(from)],['Níveis abertos',(cur+1)+' de 10']].forEach(([t,v])=>{const c=st.createDiv('stat');c.createSpan({text:t});c.createEl('b',{text:String(v)})});
+  r.createEl('small',{text:'tarefa: 10 XP · hábito: 5 XP · dia de challenge: 15 XP'});
+ };
+ const b=nav.createEl('button');b.createEl('i',{attr:{'data-lucide':'sparkles'}});b.createSpan({text:'Evolução'});
+ b.onclick=()=>{[...nav.children].forEach(x=>x.classList.toggle('on',x===b));h.textContent='Evolução';chosen=null;Cervo.show(el=>{const page=el.createDiv('pg');const redraw=()=>{page.empty();draw(page,redraw)};redraw();return{unload(){}}})};
+ lucide.createIcons();
 })();
