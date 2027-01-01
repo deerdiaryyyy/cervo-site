@@ -6474,7 +6474,7 @@ function renderReadingHome(P, el, o) {
   }
 
   const now = new Date();
-  if (has("shelf")) renderSpines(P, root, books, o);
+  if (has("shelf")) { renderSpines(P, root, books, o); renderReadCal(P, root, books); renderAward(P, root, books); };
   if (has("timer")) readingTimerCard(P, root);
 
   if (has("kpis")) {
@@ -8277,10 +8277,22 @@ document.head.appendChild(Object.assign(document.createElement("link"), { rel: "
 })();
 
 /* estante de lombadas: livros em leitura aparecem de capa */
+let shelfFilter = "all";
+/* capa ou lombada: o que você escolher; sem escolha, a cada 3 livros um fica de capa */
+const isFace = (books, b) => (typeof b.face === "boolean" ? b.face : books.indexOf(b) % 3 === 2);
 function renderSpines(P, root, books) {
+  const chips = root.createDiv("cv-watch-chips");
   const shelf = root.createDiv("sp-shelf cv-shelf-grid");
-  books.forEach((b) => {
-    const url = bookCover(P, b), face = b.status === "reading" && url;
+  const fill = () => {
+    chips.empty();
+    [["all", "Todos"], ...BOOK_STATUS].forEach(([k, l]) => {
+      const n = books.filter((b) => k === "all" || b.status === k).length;
+      const c = chips.createEl("button", { cls: "cv-watch-chip" + (k === shelfFilter ? " is-active" : ""), text: `${l} · ${n}` });
+      c.onclick = () => { shelfFilter = k; fill(); };
+    });
+    shelf.empty();
+  books.filter((b) => shelfFilter === "all" || b.status === shelfFilter).forEach((b) => {
+    const url = bookCover(P, b), face = url && isFace(books, b);
     const el = shelf.createEl("button", { cls: face ? "sp-face" : "sp", attr: { title: b.title + (b.author ? " · " + b.author : "") } });
     if (face) el.createEl("img", { attr: { src: url, alt: b.title } });
     else {
@@ -8299,6 +8311,8 @@ function renderSpines(P, root, books) {
     el.style.marginTop = 183 - (parseInt(el.style.height) || (el === add ? 160 : 180)) + "px";
     el.style.marginBottom = "27px";
   });
+  };
+  fill();
 }
 /* cor da lombada tirada da capa */
 function spineColor(url, el) {
@@ -8335,5 +8349,122 @@ BookActionsModal.prototype.onOpen = function () {
   cover.createDiv("b3-in");
   book.onclick = () => book.classList.toggle("open");
   el.prepend(stage);
+  if (url) {
+    const face = isFace(this.P.settings.books, b);
+    const flip = el.createEl("button", { cls: "b3-flip", text: face ? "Deixar de lombada na estante" : "Deixar de capa na estante" });
+    flip.onclick = async () => { b.face = !face; this.close(); await this.P.save(); };
+  }
   setTimeout(() => book.classList.add("open"), 500);
 };
+
+/* calendário de leitura: capa no dia em que terminou, fita no período */
+function renderReadCal(P, root, books) {
+  const box = root.createDiv("rc"), now = new Date();
+  let y = now.getFullYear(), m = now.getMonth();
+  const draw = () => {
+    box.empty();
+    const head = box.createDiv("rc-head");
+    head.createEl("b", { text: new Date(y, m).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) });
+    [["‹", -1], ["›", 1]].forEach(([t, d]) => { head.createEl("button", { text: t }).onclick = () => { const n = new Date(y, m + d); y = n.getFullYear(); m = n.getMonth(); draw(); }; });
+    const grid = box.createDiv("rc-grid");
+    "seg ter qua qui sex sáb dom".split(" ").forEach((d) => grid.createDiv({ cls: "rc-wd", text: d }));
+    const spans = books.map((b) => {
+      const log = Object.keys(P.settings.readLog || {}).filter((k) => readDay(P, k).some((x) => x.book === b.id)).sort();
+      const from = [b.started, log[0], b.finished].filter(Boolean).sort()[0];
+      const to = b.finished || (b.status === "reading" ? dateKey(now) : log[log.length - 1]) || from;
+      return { b, from, to };
+    }).filter((x) => x.from && x.from <= dateKey(new Date(y, m + 1, 0)) && x.to >= dateKey(new Date(y, m, 1))).sort((p, q) => p.from.localeCompare(q.from));
+    const first = (new Date(y, m, 1).getDay() + 6) % 7, total = Math.ceil((first + new Date(y, m + 1, 0).getDate()) / 7) * 7;
+    for (let i = 0; i < total; i++) {
+      const d = new Date(y, m, 1 - first + i), k = dateKey(d);
+      const cell = grid.createDiv("rc-day" + (d.getMonth() === m ? "" : " off"));
+      cell.createSpan({ text: String(d.getDate()) });
+      spans.forEach((x, n) => {
+        if (k < x.from || k > x.to) return;
+        const tape = cell.createDiv("rc-tape"); tape.style.top = 30 + (n % 4) * 11 + "px"; tape.style.background = x.b.color || "#b07a4c";
+        const url = bookCover(P, x.b); if (url) spineColor(url, tape);
+      });
+      const here = spans.filter((x) => k === (x.b.finished || x.from));
+      const covers = cell.createDiv("rc-covers");
+      here.forEach(({ b }) => {
+        const url = bookCover(P, b), c = covers.createEl("button", { attr: { title: b.title } });
+        if (url) c.createEl("img", { attr: { src: url, alt: b.title } }); else { c.setText(b.title); c.style.background = b.color || "#b07a4c"; }
+        c.onclick = () => new BookActionsModal(P.app, P, b).open();
+      });
+    }
+  };
+  draw();
+}
+/* meu book award: dois cartões por categoria (capa e motivo) */
+function renderAward(P, root, books) {
+  const box = root.createDiv("aw");
+  let year = new Date().getFullYear(), font = "sans-serif";
+  const all = () => (P.settings.bookAward = P.settings.bookAward || {});
+  const draw = () => {
+    box.empty();
+    const head = box.createDiv("rc-head");
+    head.createEl("b", { text: "meu book award" });
+    [["simples", "sans-serif"], ["serifa", "serif"]].forEach(([t, f]) => { head.createEl("button", { text: t, cls: font === f ? "on" : "" }).onclick = () => { font = f; draw(); }; });
+    head.createEl("button", { text: "‹" }).onclick = () => { year--; draw(); };
+    head.createSpan({ text: String(year) });
+    head.createEl("button", { text: "›" }).onclick = () => { year++; draw(); };
+    const data = all()[year] = all()[year] || {};
+    const names = data.names = data.names || ["livro do ano", "melhor romance", "melhor personagem", "maior surpresa"];
+    const row = box.createDiv("aw-row"), saves = [];
+    const done = books.filter((b) => b.status === "done");
+    names.forEach((name, i) => {
+      const pick = data[i] = data[i] || { book: "", why: "" };
+      const b = books.find((x) => x.id === pick.book);
+      const item = row.createDiv("aw-item");
+      item.createEl("button", { cls: "aw-name", text: `${i + 1}. ${name} ✎` }).onclick = async () => {
+        const t = prompt("Nome da categoria:", name); if (t && t.trim()) { names[i] = t.trim(); await P.save(); draw(); }
+      };
+      const sel = item.createEl("select");
+      sel.createEl("option", { text: "escolher livro…", attr: { value: "" } });
+      done.forEach((x) => sel.createEl("option", { text: x.title, attr: { value: x.id } }));
+      sel.value = pick.book;
+      sel.onchange = async () => { pick.book = sel.value; await P.save(); draw(); };
+      const why = item.createEl("textarea", { attr: { placeholder: "por que escolhi", maxlength: "320", rows: "3" } });
+      why.value = pick.why;
+      why.onchange = async () => { pick.why = why.value; await P.save(); draw(); };
+      if (!b) return;
+      const pair = item.createDiv("aw-pair");
+      ["capa", "motivo"].forEach((kind) => {
+        const fig = pair.createDiv(), img = fig.createEl("img", { attr: { alt: `${name}: ${kind} de ${b.title}` } });
+        const save = () => { const a = createEl("a", { attr: { href: img.src, download: `award-${year}-${i + 1}-${kind}.png` } }); a.click(); };
+        awardCard(kind, b, pick.why, `${year} · ${name}`, font, bookCover(P, b)).then((src) => { img.src = src; });
+        fig.createEl("button", { text: "salvar" }).onclick = save;
+        saves.push(save);
+      });
+    });
+    if (saves.length) box.createEl("button", { cls: "aw-all", text: "salvar tudo" }).onclick = () => saves.forEach((f, i) => setTimeout(f, i * 400));
+  };
+  draw();
+}
+async function awardCard(kind, b, why, label, font, url, noCover) {
+  const c = document.createElement("canvas"); c.width = 800; c.height = 1000;
+  const x = c.getContext("2d");
+  x.fillStyle = "#fffaf4"; x.fillRect(0, 0, 800, 1000);
+  x.fillStyle = "#4d2d1b"; x.textAlign = "center"; x.font = `600 32px ${font}`;
+  x.fillText(label, 400, 90); x.fillText(b.title, 400, 930, 700);
+  const im = !noCover && url && kind === "capa" ? await new Promise((ok) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; }) : null;
+  if (kind === "capa") {
+    x.shadowColor = "#0004"; x.shadowBlur = 30; x.shadowOffsetY = 14;
+    x.fillStyle = b.color || "#b07a4c"; x.fillRect(180, 160, 440, 680);
+    x.shadowColor = "#0000";
+    if (im) x.drawImage(im, 180, 160, 440, 680);
+    else { x.fillStyle = "#fff"; x.fillText(b.title, 400, 500, 400); }
+  } else {
+    x.translate(400, 490); x.rotate(0.025);
+    x.shadowColor = "#0003"; x.shadowBlur = 24; x.fillStyle = "#f1ece6"; x.fillRect(-300, -320, 600, 640);
+    x.shadowColor = "#0000"; x.fillStyle = "#c9b8a6"; x.rotate(-0.08); x.fillRect(-110, -375, 220, 65); x.rotate(0.08);
+    x.fillStyle = "#33251b"; x.textAlign = "left"; x.font = `30px ${font}`;
+    let line = "", py = -230;
+    (why || "").split(/(\s+)/).forEach((w) => {
+      if (w.includes("\n") || x.measureText(line + w).width > 500) { x.fillText(line.trim(), -250, py, 500); py += 48; line = w.trim(); }
+      else line += w;
+    });
+    x.fillText(line.trim(), -250, py, 500);
+  }
+  try { return c.toDataURL("image/png"); } catch (e) { return awardCard(kind, b, why, label, font, url, true); }
+}

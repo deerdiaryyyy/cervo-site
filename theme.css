@@ -98,3 +98,22 @@ aside nav{flex-shrink:0}.journal{width:100%;height:calc(100dvh - 110px);border:0
 .sp-shelf.cv-shelf-grid{display:flex;--row-h:210px;--plank:25px;--shade:8px;row-gap:0;padding:0 3%;align-content:flex-start}
 .sp-shelf>button{position:relative;z-index:1}
 .sp-shelf>button.sp,.sp-shelf>button.sp-face{box-shadow:inset 3px 0 5px #fff4,inset -3px 0 5px #0003,3px 3px 5px #0006!important}
+/* calendário e book award */
+.rc,.aw{margin:28px 0}
+.rc-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.rc-head>b{font-size:1.4em;margin-right:auto}
+.rc-head button.on{text-decoration:underline}
+.rc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#fffaf4;border-radius:12px;overflow:hidden}
+.rc-wd{font-size:11px;padding:6px}
+.rc-day{position:relative;min-height:108px;border-top:1px solid #4d2d1b33;font-size:12px;padding:4px}
+.rc-day.off{opacity:.4}
+.rc-tape{position:absolute;left:0;right:0;height:8px;opacity:.6}
+.rc-covers{position:relative;display:flex;justify-content:center;gap:2px;margin-top:6px}
+.rc-covers>button{width:48px;height:72px!important;min-width:0!important;padding:0!important;border:0;border-radius:3px!important;overflow:hidden;font-size:9px;color:#fff!important;box-shadow:0 3px 7px #0004}
+.rc-covers img{width:100%;height:100%;object-fit:cover}
+.aw-row{display:flex;gap:16px;overflow-x:auto;padding-bottom:10px;align-items:flex-start}
+.aw-item{flex:0 0 min(420px,88%);display:flex;flex-direction:column;gap:6px}
+.aw-pair{display:flex;gap:8px;text-align:center}
+.aw-pair>div{flex:1;min-width:0}
+.aw-pair img{width:100%;border:1px solid #4d2d1b22}
+.b3-flip{display:block;margin:10px auto 0}
