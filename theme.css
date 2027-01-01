@@ -117,3 +117,4 @@ aside nav{flex-shrink:0}.journal{width:100%;height:calc(100dvh - 110px);border:0
 .aw-pair>div{flex:1;min-width:0}
 .aw-pair img{width:100%;border:1px solid #4d2d1b22}
 .b3-flip{display:block;margin:10px auto 0}
+.sp-shelf.cv-shelf-grid{min-height:0!important;height:auto!important}

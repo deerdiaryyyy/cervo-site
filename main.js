@@ -5915,7 +5915,7 @@ function subjectHubCard(P, parent, sb) {
 /* ======================= leitura ======================= */
 const READING_SECTIONS = ["banner", "header", "nav", "deco", "shelf", "timer", "kpis", "books", "charts", "recent"];
 const BOOK_DIR = "Cervo/Livros";   // capas dos livros (fora da pasta de fotos decorativas)
-const BOOK_STATUS = [["reading", "📖 Lendo"], ["queue", "🕮 Na fila"], ["done", "✅ Lido"]];
+const BOOK_STATUS = [["reading", "📖 Lendo"], ["queue", "📚 Quero ler"], ["done", "✅ Lido"]];
 const BOOK_COLORS = ["#c76f6f", "#b07a4c", "#4c8dff", "#3ecf8e", "#ff9f43", "#a56bff", "#d6477f"];
 
 function readDay(P, key) { return (P.settings.readLog && P.settings.readLog[key]) || []; }
@@ -8300,7 +8300,8 @@ function renderSpines(P, root, books) {
       el.style.background = b.color || "#b07a4c";
       el.style.height = 150 + (b.title.length * 7) % 30 + "px";
       el.style.width = Math.max(26, Math.min(48, (b.pages || 250) / 10)) + "px";
-      if (url) spineColor(url, el);
+      if (b.spine) { el.querySelector("span").remove(); el.style.background = `url("${b.spine}") center / 100% 100%`; }
+      else if (url) spineColor(url, el);
     }
     el.onclick = () => new BookActionsModal(P.app, P, b).open();
   });
@@ -8468,3 +8469,31 @@ async function awardCard(kind, b, why, label, font, url, noCover) {
   }
   try { return c.toDataURL("image/png"); } catch (e) { return awardCard(kind, b, why, label, font, url, true); }
 }
+
+/* lombada feita a partir da capa; ou uma foto da lombada de verdade */
+spineColor = function (url, el) {
+  el.style.background = `linear-gradient(90deg,#0004,#fff2 18%,#0001 60%,#0006), url("${url}") left center / auto 100%`;
+  el.style.color = "#fff";
+  el.style.textShadow = "0 1px 3px #000";
+};
+const openBookSpine = BookActionsModal.prototype.onOpen;
+BookActionsModal.prototype.onOpen = function () {
+  openBookSpine.call(this);
+  const b = this.b, P = this.P, self = this;
+  const done = async () => { self.close(); await P.save(); };
+  this.contentEl.createEl("button", { cls: "b3-flip", text: b.spine ? "Trocar foto da lombada" : "Colocar foto da lombada" }).onclick = () => {
+    const f = createEl("input", { type: "file" }); f.accept = "image/*";
+    f.onchange = () => {
+      const img = new Image(), u = URL.createObjectURL(f.files[0]);
+      img.onload = () => {
+        const c = createEl("canvas"); c.height = 360; c.width = Math.max(30, Math.min(120, Math.round(img.width * 360 / img.height)));
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(u); b.spine = c.toDataURL("image/jpeg", 0.75); b.face = false; done();
+      };
+      img.onerror = () => new (require("obsidian").Notice)("Não consegui abrir essa foto.");
+      img.src = u;
+    };
+    f.click();
+  };
+  if (b.spine) this.contentEl.createEl("button", { cls: "b3-flip", text: "Voltar à lombada feita da capa" }).onclick = () => { delete b.spine; done(); };
+};
