@@ -6474,7 +6474,7 @@ function renderReadingHome(P, el, o) {
   }
 
   const now = new Date();
-  if (has("shelf")) renderShelf(P, root, books, o);
+  if (has("shelf")) renderSpines(P, root, books, o);
   if (has("timer")) readingTimerCard(P, root);
 
   if (has("kpis")) {
@@ -8275,3 +8275,65 @@ document.head.appendChild(Object.assign(document.createElement("link"), { rel: "
     calc(P);
   };
 })();
+
+/* estante de lombadas: livros em leitura aparecem de capa */
+function renderSpines(P, root, books) {
+  const shelf = root.createDiv("sp-shelf cv-shelf-grid");
+  books.forEach((b) => {
+    const url = bookCover(P, b), face = b.status === "reading" && url;
+    const el = shelf.createEl("button", { cls: face ? "sp-face" : "sp", attr: { title: b.title + (b.author ? " · " + b.author : "") } });
+    if (face) el.createEl("img", { attr: { src: url, alt: b.title } });
+    else {
+      el.createSpan({ text: b.title });
+      el.style.background = b.color || "#b07a4c";
+      el.style.height = 150 + (b.title.length * 7) % 30 + "px";
+      el.style.width = Math.max(26, Math.min(48, (b.pages || 250) / 10)) + "px";
+      if (url) spineColor(url, el);
+    }
+    el.onclick = () => new BookActionsModal(P.app, P, b).open();
+  });
+  const add = shelf.createEl("button", { cls: "sp sp-add", text: "＋", attr: { "aria-label": "novo livro" } });
+  add.onclick = () => newBook(P);
+  /* cada livro apoiado na tábua: toda linha tem 210px */
+  Array.from(shelf.children).forEach((el) => {
+    el.style.marginTop = 183 - (parseInt(el.style.height) || (el === add ? 160 : 180)) + "px";
+    el.style.marginBottom = "27px";
+  });
+}
+/* cor da lombada tirada da capa */
+function spineColor(url, el) {
+  const im = new Image();
+  im.crossOrigin = "anonymous";
+  im.onload = () => {
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = 1;
+      const x = c.getContext("2d"); x.drawImage(im, 0, 0, 1, 1);
+      const [r, g, b] = x.getImageData(0, 0, 1, 1).data;
+      el.style.background = `rgb(${r},${g},${b})`;
+      el.style.color = r * 0.3 + g * 0.59 + b * 0.11 > 150 ? "#222" : "#fff";
+    } catch (e) { /* capa de outro site: fica a cor do livro */ }
+  };
+  im.src = url;
+}
+/* livro em 3D ao abrir */
+const openBookModal = BookActionsModal.prototype.onOpen;
+BookActionsModal.prototype.onOpen = function () {
+  openBookModal.call(this);
+  const b = this.b, url = bookCover(this.P, b), el = this.contentEl;
+  const old = el.querySelector(":scope > img"); if (old) old.remove();
+  const stage = createDiv("b3-stage"), book = stage.createDiv("b3");
+  const page = book.createDiv("b3-page");
+  page.createEl("b", { text: b.title });
+  if (b.author) page.createSpan({ text: b.author });
+  page.createSpan({ text: BOOK_STATUS.find((x) => x[0] === b.status)[1] + (b.status === "done" && b.finished ? " em " + b.finished : "") });
+  if (b.pages > 0) page.createSpan({ text: `${b.page || 0} de ${b.pages} páginas` });
+  page.createSpan({ text: "Total: " + fmtHM(readTotalMinutes(this.P, b.id)) });
+  const cover = book.createDiv("b3-cover");
+  cover.style.background = b.color || "#b07a4c";
+  if (url) cover.createEl("img", { attr: { src: url, alt: b.title } });
+  else cover.createSpan({ text: b.title });
+  cover.createDiv("b3-in");
+  book.onclick = () => book.classList.toggle("open");
+  el.prepend(stage);
+  setTimeout(() => book.classList.add("open"), 500);
+};

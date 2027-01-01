@@ -72,3 +72,29 @@ aside nav{flex-shrink:0}.journal{width:100%;height:calc(100dvh - 110px);border:0
 .ph{width:100%;aspect-ratio:2/3;border-radius:12px;background:var(--oat);display:grid;place-items:center;overflow:hidden;color:var(--saddle)}.ph img{width:100%;height:100%;object-fit:cover}
 .locked .ph img,.big img.gray{filter:grayscale(1);opacity:.45}.tag{font-size:12px;background:var(--bone);border-radius:99px;padding:2px 10px}
 .edetail{display:flex;flex-wrap:wrap;gap:18px}.big{width:200px;display:flex;flex-direction:column;gap:8px}.big img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:16px}.info{flex:1;min-width:240px;display:flex;flex-direction:column;gap:10px;align-items:stretch}
+
+/* estante de lombadas e livro 3D */
+.sp-shelf{display:flex;flex-wrap:wrap;align-items:flex-end;row-gap:28px;padding:12px 0;background:repeating-linear-gradient(transparent 0 0)}
+.sp-shelf>button{flex:none;height:180px;margin:0 1px 0 0;padding:0;border:0;border-radius:2px 2px 0 0;box-shadow:0 3px 0 currentColor;cursor:pointer;transition:transform .15s}
+.sp-shelf>button:hover{transform:translateY(-8px)}
+.sp-shelf .sp{color:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:inset 3px 0 5px #fff4,inset -3px 0 5px #0003,0 3px 0 #4d2d1b}
+.sp span{writing-mode:vertical-rl;font-size:11px;font-weight:700;max-height:92%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sp-shelf .sp-face{width:120px;margin:0 6px;background:none;box-shadow:0 3px 0 #4d2d1b}
+.sp-face img{width:100%;height:100%;object-fit:cover;display:block}
+.sp-shelf .sp-add{width:40px;height:160px;background:#0000;color:#4d2d1b;border:2px dashed;font-size:20px}
+.b3-stage{perspective:1100px;display:flex;justify-content:center;padding:12px 0 22px}
+.b3{position:relative;width:140px;height:210px;transform-style:preserve-3d;transform:rotateY(-28deg);transition:transform .8s;cursor:pointer}
+.b3.open{transform:translateX(70px) rotateY(0)}
+.b3-page{position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;padding:12px;overflow:auto;font-size:12px;color:#3a2a1e;background:#fffaf2;border-radius:0 5px 5px 0;box-shadow:3px 0 0 #e6dccb,6px 0 0 #cbbca6,10px 12px 18px #0005}
+.b3-cover{position:absolute;inset:0;transform-origin:left;transform:translateZ(2px);transform-style:preserve-3d;transition:transform .9s;color:#fff;border-radius:0 4px 4px 0}
+.b3.open .b3-cover{transform:translateZ(2px) rotateY(-165deg)}
+.b3-cover>img,.b3-cover>span,.b3-in{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;backface-visibility:hidden;border-radius:inherit}
+.b3-cover>span{display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;box-sizing:border-box;font-weight:700}
+.b3-in{background:#efe5d4;transform:rotateY(180deg)}
+.sp-shelf>button.sp,.sp-shelf>button.sp-face{border-radius:2px 2px 0 0!important;min-width:0!important;min-height:0!important}
+.sp-shelf>button.sp:not(.sp-add){color:#fff!important}
+.sp-shelf>button.sp span{color:inherit!important}
+.sp-shelf>button.sp-add{color:#4d2d1b!important}
+.sp-shelf.cv-shelf-grid{display:flex;--row-h:210px;--plank:25px;--shade:8px;row-gap:0;padding:0 3%;align-content:flex-start}
+.sp-shelf>button{position:relative;z-index:1}
+.sp-shelf>button.sp,.sp-shelf>button.sp-face{box-shadow:inset 3px 0 5px #fff4,inset -3px 0 5px #0003,3px 3px 5px #0006!important}
