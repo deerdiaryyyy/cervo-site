@@ -95,6 +95,7 @@ nav.querySelector('button').click();
 
  tab('notebook-pen','Journal',p=>{const f=createEl('iframe',{cls:'journal',attr:{title:'journal',allow:'fullscreen; clipboard-write'}});f.cervo=bridge;extra.frame=f;f.src='journal.html';p.append(f)});
 
+ tab('target','Metas',(p,r)=>P.drawGoals(p,r));
  tab('wallet','Finanças',(p,r)=>{const S=P.settings,all=S.finances=S.finances||[],month=extra.month||(extra.month=iso(new Date()).slice(0,7));
   const list=all.filter(x=>x.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date));
   const sum=t=>list.filter(x=>x.type===t).reduce((s,x)=>s+x.value,0),inc=sum('entrada'),out=sum('saida'),fx=S.fixed=S.fixed||[],fix=fx.reduce((a,x)=>a+x.value,0);
@@ -167,10 +168,15 @@ nav.querySelector('button').click();
   const S=P.settings,all=S.wishlist=S.wishlist||[];
   const save=async()=>{try{await P.saveData(S)}catch(e){alert('Não consegui salvar: '+e.message)}redraw()};
   const it=all.find(x=>x.id===ui.edit)||{};
+  /* 3 quadradinhos do topo */
+  const reais=n=>'R$ '+n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),ano=new Date().getFullYear();
+  const quero=all.filter(x=>x.status==='quero'),comPreco=quero.filter(x=>x.price>0),comprei=all.filter(x=>x.status==='comprado'&&x.boughtYear===ano),topo=p.createDiv('stats');
+  [['quero comprar',quero.length,'itens na lista'],['total da lista',reais(comPreco.reduce((t,x)=>t+x.price,0)),'dos que têm preço'],['já comprei em '+ano,comprei.length,comprei.length?'itens':'nada ainda']].forEach(([t,v,s])=>{const c=topo.createDiv('stat');c.createSpan({text:t});c.createEl('b',{text:String(v)});c.createEl('small',{text:s})});
   const f=p.createDiv('box');f.createEl('h3',{text:it.id?'Editar item':'Novo desejo'});
   const row=f.createDiv('row');
   const inp=(ph,val,type)=>{const i=row.createEl('input',{type:type||'text',placeholder:ph});i.value=val||'';return i};
-  const name=inp('produto',it.name),link=inp('link (opcional)',it.link,'url');
+  const name=inp('produto',it.name),link=inp('link (opcional)',it.link,'url'),price=inp('preço (opcional)',it.price?String(it.price).replace('.',','):'');
+  price.inputMode='decimal';
   const sel={cat:it.cat||'',when:it.when||'',prio:it.prio||2};
   const pick=(title,key,opts)=>{f.createEl('small',{text:title});const box=f.createDiv('row wq');opts.forEach(([v,t])=>{const e=box.createEl('button',{text:t,cls:sel[key]===v?'main-btn':''});e.onclick=()=>{sel[key]=v;[...box.children].forEach(x=>x.className=x===e?'main-btn':'')}});return box};
   S.wishCats=[...new Set([...(S.wishCats||[]),...all.map(x=>x.cat).filter(Boolean)])];
@@ -187,7 +193,8 @@ nav.querySelector('button').click();
   const act=f.createDiv('row');
   act.createEl('button',{cls:'main-btn',text:it.id?'Salvar':'Adicionar'}).onclick=()=>{if(!name.value.trim()){name.focus();return}
    let url=link.value.trim();if(url&&!/^https?:\/\//i.test(url))url='https://'+url;
-   const data={name:name.value.trim(),link:url,photo,...sel};
+   let v=price.value.replace(/[^\d.,]/g,'');if(v.includes(',')||/^\d{1,3}(\.\d{3})+$/.test(v))v=v.replace(/\./g,'').replace(',','.');
+   const data={name:name.value.trim(),link:url,photo,price:parseFloat(v)||0,...sel};
    if(it.id)Object.assign(it,data);else all.push({id:Date.now().toString(36),status:'quero',...data});ui.edit=null;save()};
   if(it.id)act.createEl('button',{text:'Cancelar'}).onclick=()=>{ui.edit=null;redraw()};
   const tabs=p.createDiv('row');[['quero','Quero'],['depois','Mais tarde'],['comprado','Comprei']].forEach(([k,t])=>tabs.createEl('button',{text:`${t} · ${all.filter(x=>x.status===k).length}`,cls:ui.status===k?'main-btn':''}).onclick=()=>{ui.status=k;redraw()});
@@ -202,7 +209,8 @@ nav.querySelector('button').click();
    if(x.when)c.createDiv({text:'comprar: '+x.when});
    if(/^https?:\/\//i.test(x.link||''))c.createEl('a',{text:'abrir link',attr:{href:x.link,target:'_blank',rel:'noopener'}});
    const b=c.createDiv('row wq'),btn=(t,go)=>{const e=b.createEl('button',{text:t});e.onclick=()=>go(e)};
-   const move=s=>()=>{x.status=s;save()};
+   const move=s=>()=>{x.status=s;x.boughtYear=s==='comprado'?ano:0;save()};
+   if(x.price>0)c.insertBefore(createEl('b',{text:reais(x.price)}),b);
    if(x.status!=='comprado')btn('já comprei',move('comprado'));
    if(x.status==='quero')btn('deixa pra mais tarde',move('depois'));
    if(x.status!=='quero')btn('voltar pra quero',move('quero'));

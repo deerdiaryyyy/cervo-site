@@ -8781,3 +8781,185 @@ renderSubjectsHub = function (P, el, o) {
   desenhar();
 };
 })();
+
+/* ===== copinho de água que enche ===== */
+(() => {
+const original = waterCupsCard;
+waterCupsCard = function (P, parent) {
+  original(P, parent);
+  const cups = [...parent.querySelectorAll(".cv-cups")].pop();
+  if (!cups) return;
+  const body = cups.parentElement, S = P.settings, today = dateKey(new Date());
+  const key = ui(P).waterDay || today, goal = S.waterGoal || 4, n = S.water[key] || 0;
+  const cheio = Math.min(n / goal, 1), y = 150 - cheio * 112, box = createDiv();
+  box.style.textAlign = "center";
+  box.innerHTML = `<style>@keyframes cc-sobe{from{transform:translateY(12px)}}</style>
+<svg viewBox="0 0 120 165" width="130" height="178" role="img" aria-label="${n} de ${goal} garrafas">
+<defs><clipPath id="cc-copo"><path d="M22 34H98L87 154H33Z"/></clipPath></defs>
+<path d="M66 80L86 6" stroke="#b46835" stroke-width="7" stroke-linecap="round"/>
+<g clip-path="url(#cc-copo)">${n ? `<path style="animation:cc-sobe .6s ease-out" fill="#6fc0ea" d="M0 ${y}q15 -7 30 0t30 0t30 0t30 0V170H0Z"/>` : ""}</g>
+<path d="M22 34H98L87 154H33Z" fill="none" stroke="#4d2d1b" stroke-width="4" stroke-linejoin="round"/>
+<path d="M16 34H104" stroke="#4d2d1b" stroke-width="7" stroke-linecap="round"/></svg>`;
+  cups.replaceWith(box);
+  const acoes = body.querySelector(".cv-cup-actions");
+  if (!acoes) return;
+  acoes.querySelector(".mod-cta")?.remove(); // "+ garrafa" vira os três botões abaixo
+  [["− ½", -0.5], ["+ 1", 1], ["+ ½", 0.5]].forEach(([t, v]) => {
+    const b = createEl("button", { text: t, cls: v === 1 ? "mod-cta" : "" });
+    b.onclick = () => setWater(P, key, n + v);
+    acoes.prepend(b);
+  });
+};
+})();
+
+/* ===== leitura: lidos no ano, notas, favoritos e fila ===== */
+(() => {
+const original = renderReadingHome;
+let subaba = "leitura";
+const CSS = `.lt{display:flex;flex-direction:column;gap:12px;color:#4d2d1b}
+.lt-abas{display:flex;justify-content:center;gap:8px;margin-bottom:14px;color:#4d2d1b}.lt-abas div{cursor:pointer;padding:8px 20px;border-radius:99px;background:#e9d5bb}.lt-abas div.on{background:#4d2d1b;color:#fffaf4}
+.lt-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.lt-n{border-radius:18px;padding:12px 14px;background:#efd3bd}.lt-n b{display:block;font-size:26px}.lt-n:nth-child(2){background:#e4c3a8}.lt-n:nth-child(3){background:#e9d5bb}
+.lt-2{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}.lt-box{background:#fffaf4;border-radius:22px;padding:16px;flex:1 1 240px}.lt-box.larga{flex:3 1 420px}.lt-box h3{margin:0 0 10px;font-size:16px}.lt-col{flex:1 1 240px;display:flex;flex-direction:column;gap:12px}.lt-col .lt-box{flex:none}
+.lt-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}.lt-livro{display:flex;flex-direction:column;gap:4px;align-items:center}
+.lt-capa{cursor:pointer;width:100%;aspect-ratio:2/3;border-radius:10px;color:#fff;padding:8px;font-weight:700;font-size:13px;overflow:hidden;background-size:cover;background-position:center}
+.lt-est{display:flex}.lt-s{cursor:pointer;font-size:22px;line-height:1.2;background:linear-gradient(90deg,#b46835 var(--p),#d4c0a8 var(--p));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lt-fav{cursor:pointer;font-size:12px;padding:3px 10px;border-radius:99px;background:#e9d5bb}.lt-fav.on{background:#4d2d1b;color:#fffaf4}
+.lt-l{display:flex;justify-content:space-between;gap:8px;padding:5px 0;align-items:center}.lt-barra{flex:1;height:8px;border-radius:9px;background:#e9d5bb;overflow:hidden}.lt-barra div{height:100%;background:#b46835}`;
+const num = (v) => String(v).replace(".", ",");
+renderReadingHome = function (P, el, o) {
+  if (!document.getElementById("lt-css")) { const s = document.createElement("style"); s.id = "lt-css"; s.textContent = CSS; document.head.appendChild(s); }
+  const abas = el.createDiv("lt-abas"), tela = el.createDiv(), topo = createDiv("lt");
+  let res;
+  const mostrar = (nova) => {
+    abas.empty(); tela.empty();
+    [["leitura", "minha leitura"], ["ano", "meu ano"]].forEach(([id, t]) => { abas.createDiv({ cls: nova === id ? "on" : "", text: t }).onclick = () => { subaba = id; mostrar(id); }; });
+    if (nova === "ano") { tela.appendChild(topo); desenhar(); } else res = original(P, tela, o); // a leitura continua como era
+  };
+  const desenhar = () => {
+    topo.empty();
+    const ano = String(new Date().getFullYear()), todos = P.settings.books || [];
+    const lidos = todos.filter((b) => b.status === "done" && String(b.finished).startsWith(ano));
+    const amou = todos.filter((b) => b.rating >= 4), fila = todos.filter((b) => b.status === "queue"), favs = lidos.filter((b) => b.favorite);
+    const salvar = async () => { await P.save(); desenhar(); };
+    const nums = topo.createDiv("lt-3");
+    [[`lidos em ${ano}`, lidos.length], ["livros que você amou", amou.length], [`na fila em ${ano}`, fila.length]].forEach(([r, n]) => { const c = nums.createDiv("lt-n"); c.createSpan({ text: r }); c.createEl("b", { text: String(n) }); });
+    const extra = topo.createDiv("lt-3"), meta = leituraDoAno(P);
+    const cm = extra.createDiv("lt-n"); cm.createSpan({ text: `meta de leitura ${ano}` }); cm.createEl("b", { text: meta.alvo ? `${meta.feitos} / ${meta.alvo}` : "sem meta" });
+    barra(cm, meta.pct); cm.createEl("button", { text: "mudar meta" }).onclick = () => mudarMeta(P, desenhar);
+    const paginas = lidos.reduce((a, b) => a + (+b.pages || 0), 0) + todos.filter((b) => b.status === "reading").reduce((a, b) => a + (+b.page || 0), 0);
+    [[`páginas em ${ano}`, paginas], ["lidos no Kindle", lidos.filter((b) => b.kindle).length]].forEach(([t, n]) => { const c = extra.createDiv("lt-n"); c.createSpan({ text: t }); c.createEl("b", { text: String(n) }); });
+    const duas = topo.createDiv("lt-2"), caixa = duas.createDiv("lt-box larga");
+    caixa.createEl("h3", { text: `lidos em ${ano}` });
+    const grade = caixa.createDiv("lt-grade");
+    lidos.forEach((b) => {
+      const item = grade.createDiv("lt-livro"), capa = item.createDiv("lt-capa"), f = bookCover(P, b);
+      capa.style.backgroundColor = b.color || "#804828";
+      if (f) { capa.style.backgroundImage = `url("${P.app.vault.getResourcePath(f)}")`; capa.title = b.title; } else capa.setText(`${b.emoji || "📖"} ${b.title}`);
+      capa.onclick = () => editBook(P, b);
+      const est = item.createDiv("lt-est");
+      for (let i = 1; i <= 5; i++) {
+        const s = est.createSpan({ cls: "lt-s", text: "★" });
+        s.style.setProperty("--p", Math.max(0, Math.min(1, (b.rating || 0) - i + 1)) * 100 + "%");
+        s.onclick = (e) => { const r = s.getBoundingClientRect(), v = e.clientX - r.left < r.width / 2 ? i - 0.5 : i; if (b.rating === v) delete b.rating; else b.rating = v; salvar(); };
+      }
+      item.createDiv({ cls: b.kindle ? "lt-fav on" : "lt-fav", text: "📱 Kindle" }).onclick = () => { b.kindle = !b.kindle; salvar(); };
+      item.createDiv({ cls: b.favorite ? "lt-fav on" : "lt-fav", text: "🏆 favorito" }).onclick = () => { b.favorite = !b.favorite; salvar(); };
+    });
+    if (!lidos.length) caixa.createDiv({ text: "os livros terminados este ano aparecem aqui." });
+    const col = duas.createDiv("lt-col");
+    const lista = (titulo, itens, vazio) => {
+      const c = col.createDiv("lt-box"); c.createEl("h3", { text: titulo });
+      itens.forEach((b) => { const l = c.createDiv("lt-l"); l.createSpan({ text: `${b.emoji || "📖"} ${b.title}` }); if (b.rating) l.createSpan({ text: "★ " + num(b.rating) }); l.onclick = () => editBook(P, b); });
+      if (!itens.length) c.createDiv({ text: vazio });
+    };
+    lista("favoritos do ano 🏆", favs, "marque o 🏆 num livro lido.");
+    const notas = col.createDiv("lt-box"); notas.createEl("h3", { text: "suas notas" });
+    const valores = [5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map((v) => [v, lidos.filter((b) => b.rating === v).length]).filter((x) => x[1]);
+    valores.forEach(([v, n]) => { const l = notas.createDiv("lt-l"); l.createSpan({ text: "★ " + num(v) }); l.createDiv("lt-barra").createDiv().style.width = (n / lidos.length) * 100 + "%"; l.createSpan({ text: String(n) }); });
+    if (!valores.length) notas.createDiv({ text: "toque nas estrelas para dar nota." });
+    lista("livros que você amou", amou, "notas 4 ou mais aparecem aqui.");
+    lista(`na fila em ${ano}`, fila, "nenhum livro em “quero ler”.");
+
+    // lista livre de "quero ler": não tem ligação com o status dos livros
+    const S = P.settings, quero = (S.wishBooks = S.wishBooks || []), box = topo.createDiv("lt-box");
+    box.style.flex = "none";
+    box.createEl("h3", { text: `quero ler em ${ano} · ${quero.length}` });
+    quero.forEach((w) => {
+      const l = box.createDiv("lt-l");
+      const nome = l.createDiv(); nome.style.flex = "1"; nome.createDiv({ text: `📖 ${w.title}` }); if (w.author) nome.createEl("small", { text: w.author });
+      l.createEl("button", { text: "começar" }).onclick = () => {
+        (S.books = S.books || []).push({ id: newId(), title: w.title, author: w.author || "", emoji: "📖", color: BOOK_COLORS[S.books.length % BOOK_COLORS.length], pages: 0, page: 0, status: "reading", started: dateKey(new Date()), finished: "" });
+        S.wishBooks = quero.filter((x) => x !== w); new Notice(`“${w.title}” foi para “lendo”.`); salvar();
+      };
+      l.createEl("button", { text: "×", attr: { "aria-label": "Tirar da lista" } }).onclick = () => { S.wishBooks = quero.filter((x) => x !== w); salvar(); };
+    });
+    if (!quero.length) box.createDiv({ text: "adicione os livros que está pensando em ler." });
+    const novo = box.createDiv("row"); novo.style.marginTop = "10px";
+    const titulo = novo.createEl("input", { type: "text", placeholder: "título" }), autor = novo.createEl("input", { type: "text", placeholder: "autor (opcional)" });
+    novo.createEl("button", { cls: "mod-cta", text: "+ adicionar" }).onclick = () => {
+      if (!titulo.value.trim()) return;
+      quero.push({ id: newId(), title: titulo.value.trim(), author: autor.value.trim() }); salvar();
+    };
+  };
+  mostrar(subaba);
+  return res;
+};
+})();
+
+/* ===== metas do ano (aba nova) ===== */
+const anoAtual = () => String(new Date().getFullYear());
+function leituraDoAno(P) {
+  const ano = anoAtual(), alvo = (P.settings.readGoal || {})[ano] || 0;
+  const feitos = (P.settings.books || []).filter((b) => b.status === "done" && String(b.finished).startsWith(ano)).length;
+  return { alvo, feitos, pct: alvo ? Math.min(100, Math.round((feitos / alvo) * 100)) : 0 };
+}
+function barra(box, pct) { const t = box.createDiv(); t.style.cssText = "height:8px;border-radius:9px;background:#fffaf4;overflow:hidden;margin:6px 0"; t.createDiv().style.cssText = `height:100%;width:${pct}%;background:#b46835`; }
+function mudarMeta(P, depois) {
+  new TextPromptModal(P.app, `Quantos livros quer ler em ${anoAtual()}?`, String(leituraDoAno(P).alvo || ""), async (v) => {
+    const n = parseInt(v, 10);
+    if (!(n > 0)) { new Notice("Use um número maior que zero."); return; }
+    (P.settings.readGoal = P.settings.readGoal || {})[anoAtual()] = n; await P.save(); depois();
+  }).open();
+}
+let subMetas = "ano";
+module.exports.prototype.drawGoals = function (el, redraw) {
+  const P = this, S = P.settings, ano = anoAtual();
+  const anuais = (S.yearGoals = S.yearGoals || []).filter((g) => g.year === ano), mensais = (S.monthGoals || []).filter((g) => String(g.month).startsWith(ano));
+  const abas = el.createDiv("chips");
+  [["ano", "metas do ano"], ["mes", "metas mensais"]].forEach(([id, t]) => { abas.createEl("button", { text: t, cls: subMetas === id ? "on" : "" }).onclick = () => { subMetas = id; redraw(); }; });
+  const salvar = async () => { await P.save(); redraw(); };
+  const mensal = (g) => { const m = new MonthGoalModal(P.app, P, g), fim = m.onClose.bind(m); m.onClose = () => { fim(); setTimeout(redraw, 300); }; m.open(); };
+  const linha = (box, g) => {
+    const l = box.createDiv("line");
+    l.createSpan({ text: `${g.title} · ${g.progress || 0}%` }).onclick = () => mensal(g);
+    const sel = l.createEl("select");
+    [["", "não ligada"], ["leitura", "meta de leitura"], ...anuais.map((a) => [a.id, a.title])].forEach(([v, t]) => sel.add(new Option(t, v)));
+    sel.value = g.yearGoal || "";
+    sel.onchange = () => { g.yearGoal = sel.value; salvar(); };
+  };
+  if (subMetas === "mes") {
+    const meses = [...new Set(mensais.map((g) => g.month))].sort();
+    meses.forEach((m) => { const box = el.createDiv("box"); box.createEl("h3", { text: `${MONTHS[+m.slice(5) - 1]} ${ano}` }); mensais.filter((g) => g.month === m).forEach((g) => linha(box, g)); });
+    if (!meses.length) el.createDiv({ cls: "box", text: "nenhuma meta mensal ainda." });
+    el.createEl("button", { cls: "main-btn", text: "+ meta do mês" }).onclick = () => mensal();
+    return;
+  }
+  const ligadas = (box, id) => mensais.filter((g) => g.yearGoal === id).forEach((g) => box.createDiv({ text: `↳ ${MONTHS[+g.month.slice(5) - 1].toLowerCase()}: ${g.title} (${g.progress || 0}%)` }));
+  const lei = leituraDoAno(P), cl = el.createDiv("box");
+  cl.createEl("h3", { text: "📚 meta de leitura" });
+  cl.createDiv({ text: lei.alvo ? `${lei.feitos} de ${lei.alvo} livros · ${lei.pct}%` : "ainda sem meta definida." }); barra(cl, lei.pct);
+  ligadas(cl, "leitura");
+  cl.createEl("button", { text: "mudar meta" }).onclick = () => mudarMeta(P, redraw);
+  anuais.forEach((a) => {
+    const box = el.createDiv("box"), filhas = mensais.filter((g) => g.yearGoal === a.id);
+    const pct = filhas.length ? Math.round(filhas.reduce((t, g) => t + (g.progress || 0), 0) / filhas.length) : a.done ? 100 : 0;
+    box.createEl("h3", { text: a.title }); box.createDiv({ text: `${pct}%` }); barra(box, pct); ligadas(box, a.id);
+    const acoes = box.createDiv("row");
+    if (!filhas.length) acoes.createEl("button", { text: a.done ? "✓ concluída" : "marcar como concluída" }).onclick = () => { a.done = !a.done; salvar(); };
+    acoes.createEl("button", { text: "excluir" }).onclick = () => { if (confirm(`Excluir a meta "${a.title}"?`)) { S.yearGoals = S.yearGoals.filter((x) => x !== a); mensais.filter((g) => g.yearGoal === a.id).forEach((g) => (g.yearGoal = "")); salvar(); } };
+  });
+  el.createEl("button", { cls: "main-btn", text: "+ meta do ano" }).onclick = () => new TextPromptModal(P.app, "Nova meta do ano", "", async (v) => {
+    if (!v.trim()) return;
+    S.yearGoals.push({ id: newId(), year: ano, title: v.trim() }); await salvar();
+  }).open();
+};
