@@ -8540,6 +8540,22 @@ const CSS = `
 .cc-grade .cc-dia{cursor:pointer;border-radius:0!important}
 .cv-split:has(.cc-row)>:not(.cv-split-main){display:none!important}
 .cv-split:has(.cc-row){display:block!important}
+.cc-vistas{flex:1 0 100%;display:flex;gap:6px;flex-wrap:wrap}
+.cc-pill{cursor:pointer;padding:7px 16px;border-radius:99px;background:#e9d5bb;color:#4d2d1b}.cc-pill.on{background:#4d2d1b;color:#fffaf4}
+.cc-topo{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;background:#4d2d1b;color:#fffaf4;border-radius:18px;padding:12px}
+.cc-topo>b{flex:1;text-align:center;font-size:18px}
+.cc-tira{flex:1 0 100%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
+.cc-tira>div{cursor:pointer;border-radius:10px;padding:6px 0;background:#ffffff1c}.cc-tira>div.sel{background:#fffaf4;color:#4d2d1b}
+.cc-linha{flex:1 0 100%;display:flex;gap:10px;align-items:flex-start;background:#fffaf4;color:#4d2d1b;border-radius:14px;padding:10px}
+.cc-data{cursor:pointer;width:48px;text-align:center}.cc-linha>.cc-lista{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.cc-linha .cc-it{font-size:13px;padding:4px 8px;cursor:pointer}.cc-mais{cursor:pointer;font-size:22px;padding:0 8px}
+.cc-ano{flex:1 0 100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.cc-ano .cc-mini{background:#fffaf4;color:#4d2d1b;border-radius:14px;padding:10px;font-size:12px;gap:2px;margin:0;align-content:start}
+.cc-ano .cc-mini span{cursor:pointer;border-radius:5px;padding:3px 0}
+.cc-check{display:flex;gap:8px;align-items:center;margin-bottom:5px}
+.cc-caixa{cursor:pointer;flex:none;width:24px;height:24px;border:2px solid #b46835;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff}
+.cc-caixa.on{background:#b46835}
+.cc-check>.cc-it{flex:1;min-width:0;margin:0!important;cursor:pointer;font-size:13px;padding:4px 8px;white-space:normal}
 @media (max-width:900px){.cc-lado{display:none}}`;
 const estilo = () => { if (document.getElementById("cc-css")) return; const s = document.createElement("style"); s.id = "cc-css"; s.textContent = CSS; document.head.appendChild(s); };
 const marcas = (P) => (P.settings.calMarks = P.settings.calMarks || {});
@@ -8548,12 +8564,92 @@ const classe = (P, t) => "cc-it cc-" + tipo(P, t) + (t.done ? " feito" : "") + (
 const feitos = (P, k) => (P.settings.habits || []).filter((h) => (P.settings.log[k] || []).includes(h.id));
 
 const dinheiro = (P, k) => {
-  const d = parseKey(k), ult = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), R = (v) => "R$ " + Number(v || 0).toLocaleString("pt-BR");
-  const soltos = (P.settings.finances || []).filter((e) => String(e.date || "").slice(0, 10) === k)
-    .map((e) => `${e.title || e.cat || "lançamento"} ${e.type === "entrada" ? "+ " : "− "}${R(e.value)}`);
-  const fixas = (P.settings.fixed || []).filter((f) => Math.min(Number(f.day), ult) === d.getDate())
-    .map((f) => `${f.title} ${R(f.value)}${(f.paid || []).some((p) => String(p).startsWith(k.slice(0, 7))) ? " ✓" : ""}`);
+  const d = parseKey(k), ult = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), mes = k.slice(0, 7), R = (v) => "R$ " + Number(v || 0).toLocaleString("pt-BR");
+  const fixas = (P.settings.fixed || []).filter((f) => Math.min(Number(f.day), ult) === d.getDate()).map((f) => {
+    const pago = (f.paid || []).includes(mes);
+    return { texto: `${f.title} ${R(f.value)}`, feito: pago, alternar: () => { f.paid = pago ? f.paid.filter((m) => m !== mes) : [...(f.paid || []), mes]; return P.save(); } };
+  });
+  const soltos = (P.settings.finances || []).filter((e) => String(e.date || "").slice(0, 10) === k).map((e) => ({
+    texto: `${e.title || e.cat || "lançamento"} ${e.type === "entrada" ? "+ " : "− "}${R(e.value)}`, feito: !!e.paid,
+    alternar: e.type === "entrada" ? null : () => { e.paid = !e.paid; return P.save(); }
+  }));
   return fixas.concat(soltos);
+};
+const check = (P, box, cls, texto, feito, alternar, abre) => {
+  const l = box.createDiv("cc-check");
+  if (alternar) {
+    const c = l.createDiv({ cls: feito ? "cc-caixa on" : "cc-caixa", text: feito ? "✓" : "" });
+    c.onclick = async () => { await alternar(); redraw(P); };
+  }
+  const t = l.createDiv({ cls: cls + (feito ? " feito" : ""), text: texto });
+  if (abre) t.onclick = abre;
+};
+const itemCheck = (P, box, t) => check(P, box, classe(P, t), (t.time ? t.time + " " : "") + t.title, !!t.done, () => P.toggleTask(t.id), () => P.openTaskModal(t));
+const contaCheck = (P, box, x) => check(P, box, "cc-it cc-f", x.texto, x.feito, x.alternar);
+
+const vista = () => { try { return localStorage.getItem("cervo-vista") || "mês"; } catch { return "mês"; } };
+const abrir = (P, d, v) => {
+  if (v) try { localStorage.setItem("cervo-vista", v); } catch {}
+  P._agendaSel = dateKey(d); P._agendaMonth = new Date(d.getFullYear(), d.getMonth(), 1); redraw(P);
+};
+const mais = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const semana = (P) => { const d = parseKey(P._agendaSel), i = mais(d, -((d.getDay() - P.settings.weekStart + 7) % 7)); return [0, 1, 2, 3, 4, 5, 6].map((n) => mais(i, n)); };
+const pill = (box, text, on, fn) => { box.createDiv({ cls: on ? "cc-pill on" : "cc-pill", text }).onclick = fn; };
+const curta = (d) => `${d.getDate()} de ${MONTHS[d.getMonth()].toLowerCase()}`;
+
+const vistaDia = (P, parent, by) => {
+  const d = parseKey(P._agendaSel), topo = parent.createDiv("cc-topo");
+  pill(topo, "‹", false, () => abrir(P, mais(d, -7)));
+  topo.createEl("b", { text: `${DOW[d.getDay()].toLowerCase()}, ${curta(d)}` });
+  pill(topo, "hoje", false, () => abrir(P, new Date()));
+  pill(topo, "›", false, () => abrir(P, mais(d, 7)));
+  const tira = topo.createDiv("cc-tira");
+  semana(P).forEach((x) => {
+    const c = tira.createDiv(dateKey(x) === P._agendaSel ? "sel" : "");
+    c.createDiv({ text: DOW[x.getDay()].toLowerCase() }); c.createEl("b", { text: String(x.getDate()) });
+    c.onclick = () => abrir(P, x);
+  });
+  painel(P, parent, by);
+};
+
+const vistaSemana = (P, parent, by) => {
+  const dias = semana(P), topo = parent.createDiv("cc-topo");
+  pill(topo, "‹", false, () => abrir(P, mais(dias[0], -7)));
+  topo.createEl("b", { text: `${curta(dias[0])} a ${curta(dias[6])}` });
+  pill(topo, "esta semana", false, () => abrir(P, new Date()));
+  pill(topo, "›", false, () => abrir(P, mais(dias[0], 7)));
+  dias.forEach((d) => {
+    const k = dateKey(d), linha = parent.createDiv("cc-linha"), data = linha.createDiv("cc-data");
+    data.createDiv({ text: DOW[d.getDay()].toLowerCase() }); data.createEl("b", { text: String(d.getDate()) });
+    data.onclick = () => abrir(P, d, "dia");
+    const lista = linha.createDiv("cc-lista");
+    (by[k] || []).forEach((t) => itemCheck(P, lista, t));
+    dinheiro(P, k).forEach((x) => contaCheck(P, lista, x));
+    const h = feitos(P, k).length;
+    if (h) lista.createDiv({ cls: "cc-it cc-h", text: `✓ ${h}/${P.settings.habits.length} hábitos` }).onclick = () => abrir(P, d, "dia");
+    linha.createDiv({ cls: "cc-mais", text: "+" }).onclick = () => P.openTaskModal(null, { due: k });
+  });
+};
+
+const vistaAno = (P, parent, by) => {
+  const y = P._agendaMonth.getFullYear(), ws = P.settings.weekStart, topo = parent.createDiv("cc-topo");
+  pill(topo, "‹", false, () => abrir(P, new Date(y - 1, 0, 1)));
+  topo.createEl("b", { text: String(y) });
+  pill(topo, "›", false, () => abrir(P, new Date(y + 1, 0, 1)));
+  const ano = parent.createDiv("cc-ano"), cores = { t: "#efd3bd", c: "#e5daf2", a: "#f3cbc5" };
+  MONTHS.forEach((nome, m) => {
+    const g = ano.createDiv("cc-mini");
+    g.createEl("b", { text: nome });
+    for (let i = 0; i < 7; i++) g.createDiv({ text: DOW[(ws + i) % 7].charAt(0).toLowerCase() });
+    for (let i = 0; i < (new Date(y, m, 1).getDay() - ws + 7) % 7; i++) g.createDiv();
+    const total = new Date(y, m + 1, 0).getDate();
+    for (let n = 1; n <= total; n++) {
+      const d = new Date(y, m, n), k = dateKey(d), t = (by[k] || [])[0], c = g.createSpan({ text: String(n) });
+      if (t) c.style.background = cores[tipo(P, t)];
+      else if (dinheiro(P, k).length) c.style.background = "#f7e3a8";
+      c.onclick = () => abrir(P, d, "dia");
+    }
+  });
 };
 
 agendaMonthCard = function (P, parent, by) {
@@ -8561,6 +8657,11 @@ agendaMonthCard = function (P, parent, by) {
   const caixa = parent.parentElement, split = caixa && caixa.classList && caixa.classList.contains("cv-split-main") ? caixa.parentElement : null;
   if (split) split.replaceWith(parent); // tira a foto ao lado do calendário
   parent.addClass("cc-row");
+  const barra = parent.createDiv("cc-vistas"), v = vista();
+  ["dia", "semana", "mês", "ano"].forEach((n) => pill(barra, n, n === v, () => abrir(P, parseKey(P._agendaSel), n)));
+  if (v === "dia") return vistaDia(P, parent, by);
+  if (v === "semana") return vistaSemana(P, parent, by);
+  if (v === "ano") return vistaAno(P, parent, by);
   const S = P.settings, m = P._agendaMonth, y = m.getFullYear(), mo = m.getMonth(), sel = P._agendaSel, today = dateKey(new Date()), ws = S.weekStart;
   const main = parent.createDiv("cc-main"), abas = main.createDiv("cc-abas");
   const ir = (ano, mes) => { P._agendaMonth = new Date(ano, mes, 1); P._agendaSel = dateKey(P._agendaMonth); redraw(P); };
@@ -8596,32 +8697,87 @@ agendaMonthCard = function (P, parent, by) {
     const k = dateKey(new Date(y, mo, d)), itens = by[k] || [], h = feitos(P, k).length;
     const cel = grade.createDiv({ cls: "cc-dia" + (k === sel ? " sel" : "") + (k === today ? " hoje" : "") });
     cel.createSpan({ text: String(d) });
-    itens.slice(0, 3).forEach((t) => cel.createSpan({ cls: classe(P, t), text: (t.time ? t.time + " " : "") + t.title }));
+    itens.slice(0, 3).forEach((t) => cel.createSpan({ cls: classe(P, t), text: (t.done ? "✓ " : "") + (t.time ? t.time + " " : "") + t.title }));
     if (itens.length > 3) cel.createSpan({ text: "+" + (itens.length - 3) });
-    dinheiro(P, k).forEach((x) => cel.createSpan({ cls: "cc-it cc-f", text: x }));
+    dinheiro(P, k).forEach((x) => cel.createSpan({ cls: "cc-it cc-f" + (x.feito ? " feito" : ""), text: (x.feito ? "✓ " : "") + x.texto }));
     if ((S.habits || []).length && (h || k === today)) cel.createSpan({ cls: "cc-it cc-h", text: `${h}/${S.habits.length} hábitos` });
     cel.onclick = () => P.agendaSelect(k);
   }
 };
 
-agendaDayCard = function (P, parent, by) {
+agendaDayCard = function (P, parent, by) { if (vista() === "mês") painel(P, parent, by); };
+function painel(P, parent, by) {
   const sel = P._agendaSel, d = parseKey(sel), today = dateKey(new Date());
   const box = parent.createDiv("cc-painel");
   box.createEl("b", { text: `${DOW[d.getDay()].toLowerCase()} ${fmtShort(d)}${sel === today ? " · hoje" : ""}` });
   const itens = by[sel] || [];
   itens.forEach((t) => {
     const w = box.createDiv();
-    agendaSlot(P, w, t);
-    const b = w.createEl("button", { cls: classe(P, t), text: marcas(P)[t.id] ? "tirar marca-texto" : "marcar texto" });
+    itemCheck(P, w, t);
+    const b = w.createEl("button", { cls: "cc-it", text: marcas(P)[t.id] ? "tirar marca-texto" : "marcar texto" });
     b.onclick = async () => { const M = marcas(P); if (M[t.id]) delete M[t.id]; else M[t.id] = true; await P.save(); redraw(P); };
   });
   const grana = dinheiro(P, sel);
-  grana.forEach((x) => box.createDiv({ cls: "cc-it cc-f", text: x }));
+  grana.forEach((x) => contaCheck(P, box, x));
   const ok = feitos(P, sel).map((h) => h.id);
-  (P.settings.habits || []).forEach((h) => box.createDiv({ cls: "cc-it cc-h", text: `${h.emoji || ""} ${h.name}${ok.includes(h.id) ? " ✓" : ""}` }));
+  (P.settings.habits || []).forEach((h) => check(P, box, "cc-it cc-h", `${h.emoji || ""} ${h.name}`, ok.includes(h.id), sel <= today ? () => P.toggle(h.id, sel) : null));
   if (!itens.length && !grana.length && !(P.settings.habits || []).length) box.createDiv({ text: "nada marcado para este dia." });
   const act = box.createDiv("cc-bot");
   act.createEl("button", { cls: "mod-cta", text: "+ tarefa" }).onclick = () => P.openTaskModal(null, { due: sel });
   act.createEl("button", { text: "+ compromisso" }).onclick = () => P.openTaskModal(null, { due: sel, kind: "event", time: "09:00" });
+}
+})();
+
+/* ===== matérias: tarefas no estilo "o que vem por aí" ===== */
+(() => {
+const original = renderSubjectsHub;
+const CSS = `.fc{display:flex;flex-direction:column;gap:12px;color:#4d2d1b}.fc-4{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.fc-n{border-radius:16px;padding:12px 14px;background:#efd3bd}.fc-n b{display:block;font-size:24px}.fc-n:nth-child(2){background:#e9d5bb}.fc-n:nth-child(3){background:#f7e3a8}.fc-n:nth-child(4){background:#dfe4cc}
+.fc-abas{display:flex;gap:6px}.fc-abas div{cursor:pointer;padding:7px 16px;border-radius:99px;background:#e9d5bb}.fc-abas div.on{background:#4d2d1b;color:#fffaf4}
+.fc-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start}.fc-col{display:flex;flex-direction:column;gap:12px}
+.fc-box{background:#fffaf4;border-radius:18px;padding:16px}.fc-box h3{margin:0 0 8px}.fc-prox{background:#efd3bd}.fc-prox b{display:block;font-size:22px}
+.fc-l{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #d4c0a8;cursor:pointer}.fc-l small{display:block;color:#804828}.fc-tag{align-self:center;background:#e9d5bb;border-radius:99px;padding:2px 10px;font-size:12px;white-space:nowrap}
+.fc-c{display:flex;gap:10px;align-items:center;padding:6px 0}.fc-cx{cursor:pointer;flex:none;width:24px;height:24px;border:2px solid #b46835;border-radius:7px;text-align:center;line-height:20px}.fc-cx.on{background:#b46835;color:#fff}.fc-c .feito{text-decoration:line-through;opacity:.55}`;
+renderSubjectsHub = function (P, el, o) {
+  if (!document.getElementById("fc-css")) { const s = document.createElement("style"); s.id = "fc-css"; s.textContent = CSS; document.head.appendChild(s); }
+  original(P, el, o); // a página continua como era
+  const card = [...el.querySelectorAll(".cv-hcard")].find((c) => c.textContent.toLowerCase().includes("próximas provas e entregas"));
+  if (!card) return;
+  const topo = createDiv("fc");
+  card.parentElement.replaceWith(topo); // troca só a lista de provas, entregas e atrasadas
+  const desenhar = () => {
+    topo.empty();
+    const S = P.settings, ids = S.subjects.filter((x) => P.isCurrent(x)).map((x) => x.id);
+    const hoje = dateKey(new Date()), dias = (k) => Math.round((parseKey(k) - parseKey(hoje)) / 864e5);
+    const nome = (t) => (P.subject(t.subject) || {}).name || "";
+    const fac = S.tasks.filter((t) => ids.includes(t.subject));
+    const vem = fac.filter((t) => !t.done && t.due && t.due >= hoje).sort((a, b) => a.due.localeCompare(b.due));
+    const grade = topo.createDiv("fc-2"), esq = grade.createDiv("fc-col"), dir = grade.createDiv("fc-box");
+    const prox = esq.createDiv("fc-box fc-prox"), p = vem.find((t) => t.due > hoje) || vem[0];
+    prox.createSpan({ text: "próxima data" });
+    prox.createEl("b", { text: p ? p.title : "nada marcado" });
+    if (p) prox.createSpan({ text: `${fmtShort(parseKey(p.due))} · ${dias(p.due) ? `faltam ${dias(p.due)} dias` : "hoje"} · ${nome(p)}` });
+    const box = esq.createDiv("fc-box");
+    box.createEl("h3", { text: "tarefas de hoje" });
+    const deHoje = fac.filter((t) => t.due === hoje || (!t.done && t.due && t.due < hoje));
+    deHoje.forEach((t) => {
+      const l = box.createDiv("fc-c");
+      l.createDiv({ cls: t.done ? "fc-cx on" : "fc-cx", text: t.done ? "✓" : "" }).onclick = async () => { await P.toggleTask(t.id); desenhar(); };
+      l.createSpan({ cls: t.done ? "feito" : "", text: `${t.title} · ${nome(t)}${t.due < hoje ? " (atrasada)" : ""}` }).onclick = () => P.openTaskModal(t);
+    });
+    if (!deHoje.length) box.createDiv({ text: "nada para hoje." });
+    box.createEl("button", { cls: "mod-cta", text: "+ tarefa" }).onclick = () => P.openTaskModal(null, { due: hoje, subject: ids[0] || "" });
+    dir.createEl("h3", { text: "o que vem por aí" });
+    let mes = "";
+    vem.slice(0, 12).forEach((t) => {
+      if (t.due.slice(0, 7) !== mes) { mes = t.due.slice(0, 7); dir.createEl("b", { text: `${MONTHS[+mes.slice(5) - 1]} ${mes.slice(0, 4)}` }); }
+      const l = dir.createDiv("fc-l"), tx = l.createDiv();
+      tx.createDiv({ text: t.title }); tx.createEl("small", { text: `${fmtShort(parseKey(t.due))} · ${nome(t)}` });
+      l.createSpan({ cls: "fc-tag", text: dias(t.due) ? `em ${dias(t.due)} dias` : "hoje" });
+      l.onclick = () => P.openTaskModal(t);
+    });
+    if (!vem.length) dir.createDiv({ text: "nenhuma data marcada." });
+  };
+  desenhar();
 };
 })();
